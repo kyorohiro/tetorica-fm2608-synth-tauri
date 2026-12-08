@@ -4,12 +4,13 @@
   "sdk": {
     "schemaVersion": 1,
     "name": "tetorica-soundchip-native",
-    "version": "0.1.8-fm2608-source-mixer",
+    "version": "0.1.8-fm2610-source-mixer",
     "sourceCommit": "95cf71a857b15d0ea932ebf97d5fde80b5e80a95",
-    "archiveName": "tetorica-soundchip-native-0.1.8-fm2608-source-mixer-sources.zip",
-    "archiveSha256": "2664067b9c4e652ecc58bf9fdf5db2ee40d9ef4038403fcefb53a6964e7df34f",
-    "manifestSha256": "83c0adec744e8ddd04cbf733c6e83460bc5ff69eff39d7d772f4df454ca5f1cf",
-    "fileCount": 486,
+    "archiveName": "tetorica-soundchip-native-0.1.8-fm2610-source-mixer-sources.zip",
+    "archiveSha256": "a9fa90d1097d03bf4bcb4a683c4775bc164635f550a3a20a9d53637c45c764ab",
+    "manifestSha256": "a0a03fdc5132084cdf3a20b985d03c591d4c4704aa3e45bfb5e2d4ad1297858b",
+    "fileCount": 491,
+    "unpublished": true,
     "localCandidate": {
       "baseCommit": "95cf71a857b15d0ea932ebf97d5fde80b5e80a95",
       "changedPaths": [
@@ -23,13 +24,28 @@
         "docs/ym2413-state.md",
         "docs/ym2608-source-mixer.md",
         "native/CMakeLists.txt",
+        "native/README.md",
+        "native/include/tetorica/dx7.hpp",
+        "native/include/tetorica/fm21290.h",
         "native/include/tetorica/huc6280.hpp",
         "native/include/tetorica/huc6280_state.h",
+        "native/reference/SOURCES.json",
+        "native/reference/overrides/msfa/dx7note.cc",
+        "native/reference/overrides/msfa/env.cc",
+        "native/reference/tauri/native_genesis_extra_opl.cpp",
+        "native/reference/tauri/native_genesis_opl.cpp",
+        "native/src/fm21290.cpp",
+        "native/src/fm21290_algorithms.inc",
+        "native/tests/dx7_fixture.cpp",
+        "native/tests/fm21290_fixture.cpp",
         "native/tests/huc6280_state_fixture.cpp",
+        "native/tests/ym2608_fixture.cpp",
         "scripts/build_huc6280_wasm.sh",
+        "scripts/build_nuked_opn2_wasm.sh",
         "scripts/build_spc_wasm.sh",
         "scripts/build_ym2413_wasm.sh",
         "scripts/build_ym2608_wasm.sh",
+        "scripts/build_ym2610b_wasm.sh",
         "sdk.json",
         "tests/huc6280_state_wasm_smoke.mjs",
         "tests/ym2413_state_wasm_smoke.mjs",
@@ -41,20 +57,33 @@
         "vendor/mame-huc6280/README.md",
         "vendor/mame-huc6280/huc6280.cpp",
         "vendor/mame-huc6280/huc6280.h",
+        "vendor/msfa/dx7note.cc",
+        "vendor/msfa/env.cc",
         "vendor/snes-spc/README.md",
         "vendor/snes-spc/snes_spc/SNES_SPC.h",
+        "vendor/ymfm/README.md",
+        "vendor/ymfm/ymfm_adpcm.cpp",
+        "vendor/ymfm/ymfm_adpcm.h",
+        "vendor/ymfm/ymfm_fm.ipp",
+        "vendor/ymfm/ymfm_opl.cpp",
+        "vendor/ymfm/ymfm_opm.cpp",
+        "vendor/ymfm/ymfm_opn.cpp",
+        "vendor/ymfm/ymfm_opz.cpp",
+        "vendor/ymfm/ymfm_pcm.cpp",
         "wasm/ay8910_wasm.cpp",
         "wasm/huc6280_wasm.cpp",
+        "wasm/nuked_opn2_wasm.c",
         "wasm/spc_wasm.cpp",
         "wasm/ym2413_wasm.cpp",
-        "wasm/ym2608_wasm.cpp"
+        "wasm/ym2608_wasm.cpp",
+        "wasm/ym2610b_wasm.cpp"
       ]
     }
   },
   "build": {
     "id": "ym2608",
     "format": "emscripten-es-module",
-    "sourceFingerprint": "8739932dd63124ef773b52194bdfb852d657297809c69c8a1b5a116c5b372e08",
+    "sourceFingerprint": "f82cd6cfd24121f95136d42bc7f41cf11518b24bd8f7f55fb82ffc543c2be635",
     "sourceFiles": [
       {
         "path": "scripts/build-wasm.sh",
@@ -93,13 +122,13 @@
       },
       {
         "path": "vendor/ymfm/ymfm_adpcm.cpp",
-        "sha256": "74e5ded129ea7e532112e5b637d0a7bd4e127fd83331f1fac32011723051d4e0",
-        "size": 22040
+        "sha256": "d2767f26790d4ff68b6ef3c472d21de4838effbbe7cad4dc36f0b374c2b6359a",
+        "size": 26540
       },
       {
         "path": "vendor/ymfm/ymfm_adpcm.h",
-        "sha256": "5933691971493b853a9be443f6e6fd74f63869aa21225f66dd89fc20de20914d",
-        "size": 13752
+        "sha256": "b691d6bfd5d627561e5a8ee44dbf6a4a02cce37b43b8d7248228e6438e0a7811",
+        "size": 15141
       },
       {
         "path": "vendor/ymfm/ymfm_fm.h",
@@ -108,8 +137,8 @@
       },
       {
         "path": "vendor/ymfm/ymfm_fm.ipp",
-        "sha256": "aaf9e663d706aa4d5df828bb97b71a7ba75aea77ae9636cd07edb3754aa2eae6",
-        "size": 59507
+        "sha256": "a2a75104ea1d21097be06e1b8ec82d4f5d491c015c245fb1ef56e99a4e830962",
+        "size": 59684
       },
       {
         "path": "vendor/ymfm/ymfm_misc.cpp",
@@ -123,8 +152,8 @@
       },
       {
         "path": "vendor/ymfm/ymfm_opl.cpp",
-        "sha256": "6f0c68b4d7126f63231b889e12489732088d129c99aa4aa61a1d2d085bc1f501",
-        "size": 67501
+        "sha256": "7c54d79bf931b386f318c8678f41d11043b99ded6049993bdd75635becfd1309",
+        "size": 68278
       },
       {
         "path": "vendor/ymfm/ymfm_opl.h",
@@ -133,8 +162,8 @@
       },
       {
         "path": "vendor/ymfm/ymfm_opm.cpp",
-        "sha256": "ecb9262d2294ca241e536cfefb1b8196a565036af0047867761778b48fb86940",
-        "size": 17474
+        "sha256": "8b6e79f388ae6ffc3a4fb9ebe6b7356318ead3dfb9215b65741b6cc109cba8b8",
+        "size": 17567
       },
       {
         "path": "vendor/ymfm/ymfm_opm.h",
@@ -143,8 +172,8 @@
       },
       {
         "path": "vendor/ymfm/ymfm_opn.cpp",
-        "sha256": "0babc16706b0039ea5e515e8672373ad0b567d93b3cdd58d18af664e179888f2",
-        "size": 68238
+        "sha256": "cb97515399d87ab97f1b103c13065c1fb11e71552e4e77392bfbae62048926f4",
+        "size": 68935
       },
       {
         "path": "vendor/ymfm/ymfm_opn.h",
@@ -168,8 +197,8 @@
       },
       {
         "path": "vendor/ymfm/ymfm_opz.cpp",
-        "sha256": "9df7d0abc85beb49c1f54597b0d05058fd4d06cad970e4bee3fff05fc520d273",
-        "size": 28628
+        "sha256": "62f004468a089e55b5fba99245b18eb2e6de242e1fc788d9f81317f57c49d839",
+        "size": 28721
       },
       {
         "path": "vendor/ymfm/ymfm_opz.h",
@@ -178,8 +207,8 @@
       },
       {
         "path": "vendor/ymfm/ymfm_pcm.cpp",
-        "sha256": "3099d770b876dcdcb8a4c15df48fcc3475f22eca5a144b66581bfa7ebbf499ab",
-        "size": 21684
+        "sha256": "336cd0c227fe4f3ec7c8afe21e41323cca7e5913c2c284e4a01e4244f068c082",
+        "size": 21800
       },
       {
         "path": "vendor/ymfm/ymfm_pcm.h",
@@ -220,8 +249,8 @@
       },
       {
         "path": "ym2608_wasm.wasm",
-        "sha256": "024dbdd07e30d8a7fece97b266b9b15225922a23d06fe08472e00780f1732f8d",
-        "size": 55761
+        "sha256": "a3f951f8f06683b8cf29234f70a5646ec73a8f8bc9a11d01e6a5e80da78707c1",
+        "size": 56250
       }
     ],
     "compiler": {
@@ -238,8 +267,8 @@
     },
     {
       "path": "sources/ym2608-sdk/catalog/source_inventory.json",
-      "bytes": 157268,
-      "sha256": "fc055c2b3445afd9c102f9a6e750a480dc86eab3d19ebba60edb7a862f79b2c3"
+      "bytes": 157608,
+      "sha256": "d792fd6a4af18d4df77e875d71ac7799291a7f121c9b7c6f1c8acca1f847f1d0"
     },
     {
       "path": "sources/ym2608-sdk/scripts/build-wasm.sh",
@@ -259,7 +288,7 @@
     {
       "path": "sources/ym2608-sdk/sdk.json",
       "bytes": 305,
-      "sha256": "48b53d9cfee9ee7f8f9c6501fce6edfd5c530bd1e9878c8523285d4a7aaac2cf"
+      "sha256": "54708c79c36126dedbf5e147538b578555c7c755ff69c1062b8fcbe11f905deb"
     },
     {
       "path": "sources/ym2608-sdk/vendor/tetorica_sega_psg/LICENSE",
@@ -293,13 +322,13 @@
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_adpcm.cpp",
-      "bytes": 22040,
-      "sha256": "74e5ded129ea7e532112e5b637d0a7bd4e127fd83331f1fac32011723051d4e0"
+      "bytes": 26540,
+      "sha256": "d2767f26790d4ff68b6ef3c472d21de4838effbbe7cad4dc36f0b374c2b6359a"
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_adpcm.h",
-      "bytes": 13752,
-      "sha256": "5933691971493b853a9be443f6e6fd74f63869aa21225f66dd89fc20de20914d"
+      "bytes": 15141,
+      "sha256": "b691d6bfd5d627561e5a8ee44dbf6a4a02cce37b43b8d7248228e6438e0a7811"
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_fm.h",
@@ -308,8 +337,8 @@
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_fm.ipp",
-      "bytes": 59507,
-      "sha256": "aaf9e663d706aa4d5df828bb97b71a7ba75aea77ae9636cd07edb3754aa2eae6"
+      "bytes": 59684,
+      "sha256": "a2a75104ea1d21097be06e1b8ec82d4f5d491c015c245fb1ef56e99a4e830962"
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_misc.cpp",
@@ -323,8 +352,8 @@
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_opl.cpp",
-      "bytes": 67501,
-      "sha256": "6f0c68b4d7126f63231b889e12489732088d129c99aa4aa61a1d2d085bc1f501"
+      "bytes": 68278,
+      "sha256": "7c54d79bf931b386f318c8678f41d11043b99ded6049993bdd75635becfd1309"
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_opl.h",
@@ -333,8 +362,8 @@
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_opm.cpp",
-      "bytes": 17474,
-      "sha256": "ecb9262d2294ca241e536cfefb1b8196a565036af0047867761778b48fb86940"
+      "bytes": 17567,
+      "sha256": "8b6e79f388ae6ffc3a4fb9ebe6b7356318ead3dfb9215b65741b6cc109cba8b8"
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_opm.h",
@@ -343,8 +372,8 @@
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_opn.cpp",
-      "bytes": 68238,
-      "sha256": "0babc16706b0039ea5e515e8672373ad0b567d93b3cdd58d18af664e179888f2"
+      "bytes": 68935,
+      "sha256": "cb97515399d87ab97f1b103c13065c1fb11e71552e4e77392bfbae62048926f4"
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_opn.h",
@@ -368,8 +397,8 @@
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_opz.cpp",
-      "bytes": 28628,
-      "sha256": "9df7d0abc85beb49c1f54597b0d05058fd4d06cad970e4bee3fff05fc520d273"
+      "bytes": 28721,
+      "sha256": "62f004468a089e55b5fba99245b18eb2e6de242e1fc788d9f81317f57c49d839"
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_opz.h",
@@ -378,8 +407,8 @@
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_pcm.cpp",
-      "bytes": 21684,
-      "sha256": "3099d770b876dcdcb8a4c15df48fcc3475f22eca5a144b66581bfa7ebbf499ab"
+      "bytes": 21800,
+      "sha256": "336cd0c227fe4f3ec7c8afe21e41323cca7e5913c2c284e4a01e4244f068c082"
     },
     {
       "path": "sources/ym2608-sdk/vendor/ymfm/ymfm_pcm.h",
@@ -413,13 +442,13 @@
     },
     {
       "path": "sources/ym2608-sdk/RELEASE-MANIFEST.json",
-      "bytes": 73659,
-      "sha256": "83c0adec744e8ddd04cbf733c6e83460bc5ff69eff39d7d772f4df454ca5f1cf"
+      "bytes": 74398,
+      "sha256": "a0a03fdc5132084cdf3a20b985d03c591d4c4704aa3e45bfb5e2d4ad1297858b"
     },
     {
       "path": "sources/ym2608-sdk/soundchip-sdk.json",
-      "bytes": 1845,
-      "sha256": "b2c97fa6b743d2b3e55493bb2ae6a2f189db2df566194b94b5802f6bdf05f1bc"
+      "bytes": 2937,
+      "sha256": "19fbe5e84a405e96aa06f215bb5e8d61a1d729e524710ab5f03b3dc553f9e295"
     }
   ],
   "generated": {
@@ -428,8 +457,8 @@
       "sha256": "881db04bfc01297774b591b1bb5420bbda8894b6508b53eb9c711d23c62e6b6e"
     },
     "ym2608_wasm.wasm": {
-      "bytes": 55761,
-      "sha256": "024dbdd07e30d8a7fece97b266b9b15225922a23d06fe08472e00780f1732f8d"
+      "bytes": 56250,
+      "sha256": "a3f951f8f06683b8cf29234f70a5646ec73a8f8bc9a11d01e6a5e80da78707c1"
     }
   }
 }

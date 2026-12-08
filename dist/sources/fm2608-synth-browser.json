@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "product": "Tetorica FM2608 Synth",
   "productId": "tetorica-fm2608-synth",
-  "version": "0.100.1",
+  "version": "ymfm-3057ed7",
   "builder": {
     "name": "source-copy",
     "minify": false,
@@ -77,8 +77,8 @@
     {
       "path": "js/adpcm_b_sample.js",
       "sourcePath": "docs/js/adpcm_b_sample.js",
-      "bytes": 7109,
-      "sha256": "6cd2346c09713427384f14c152c03b2334928f10e618184a521790a7e9815f93",
+      "bytes": 7781,
+      "sha256": "616e80162180173f5ece40127c40c3009abc59de143cf7c962860374810f2829",
       "localImports": []
     },
     {
@@ -267,8 +267,8 @@
     {
       "path": "js/playground_code_runtime.js",
       "sourcePath": "docs/js/playground_code_runtime.js",
-      "bytes": 29907,
-      "sha256": "9bcb1b9268fa0e4fdf5aa8506d889dfca3be21ed27c0f90c6f168bd9b4339b9b",
+      "bytes": 31323,
+      "sha256": "3591bcb94db9ef91dac23b7a5a4013b9498237046f807e2cf667e8258def9c30",
       "localImports": [
         "./megasynth-fm-presets.js",
         "./native_fx.js",
@@ -450,15 +450,15 @@
     {
       "path": "js/soundchip_mixer.js",
       "sourcePath": "docs/js/soundchip_mixer.js",
-      "bytes": 26367,
-      "sha256": "c041315110e9b98119c37cea04b1c4bea308fb52cb591b53101e1e61213eb5bb",
+      "bytes": 26371,
+      "sha256": "9ca40aa5deb3bfe77943d403003465daa364c110fe4471c4d80719075ba266ad",
       "localImports": []
     },
     {
       "path": "js/soundchip_mixer_presets.js",
       "sourcePath": "docs/js/soundchip_mixer_presets.js",
-      "bytes": 3296,
-      "sha256": "7d254801a2856cd0ce5262e45496efdc85c756e7b7d74e00b56f4ff13dbf7d6d",
+      "bytes": 3285,
+      "sha256": "5c0ed11874d84c879def73ffe2ea5baf8858cfd88b9d9ef82e3ee43dfe5d479d",
       "localImports": []
     },
     {
@@ -553,15 +553,15 @@
     {
       "path": "js/vgm_file.js",
       "sourcePath": "docs/js/vgm_file.js",
-      "bytes": 3428,
-      "sha256": "2539d82ea2b17f5d37b7f66e88bcc948acda4d906613358c14a1bd102c36bf48",
+      "bytes": 4439,
+      "sha256": "d783b36c048455722b6fd102838e1bd64032bec4e71bb58fe0e199ada1e33d35",
       "localImports": []
     },
     {
       "path": "js/vgmplayer.js",
       "sourcePath": "docs/js/vgmplayer.js",
-      "bytes": 24207,
-      "sha256": "5e0788e0aee5e824b380b54d5d3f499b63c31a9189b3e36d971367aa49208ce3",
+      "bytes": 24492,
+      "sha256": "e051ba529a1e2197d5abd2b4480ad9619feaaeeafad6b331171ddb67ab610f4d",
       "localImports": [
         "./ym2612vgm.js?v=pokey-vgm-1"
       ]
@@ -657,8 +657,8 @@
     {
       "path": "js/ym2612vgm.js",
       "sourcePath": "docs/js/ym2612vgm.js",
-      "bytes": 117637,
-      "sha256": "1587950d955d577262a11e754f533133b8194d65272e740c8b48b9f3b465e06b",
+      "bytes": 126794,
+      "sha256": "483634c23d44e4870159597843a454046b818ec8251bf457189281a2c7447078",
       "localImports": [
         "./opn_fm_vgm.js"
       ]
@@ -666,8 +666,8 @@
     {
       "path": "playground/playground_cassette.js",
       "sourcePath": "docs/playground/playground_cassette.js",
-      "bytes": 14751,
-      "sha256": "685f14c303706e60f27809b2c53d84003e356d1ce774df523475799b245a3346",
+      "bytes": 15027,
+      "sha256": "f1db45389873ae03f34cc237678fce9f2f8babe2cbeed19ab83cb8c83cafa7cf",
       "localImports": [
         "./vendor/fflate.js"
       ]
@@ -698,19 +698,19 @@
     {
       "path": "playground/playground_monaco.js",
       "sourcePath": "docs/playground/playground_monaco.js",
-      "bytes": 23109,
-      "sha256": "f3ca7d8ed7b1e080d969b9cf6910d0219d6e94e9dfde8c665a5d839237fe84ea",
+      "bytes": 24383,
+      "sha256": "fee17e18446cc438ed24d7549f66e0d60bb96e54d434f7c6e8e25d2de54e6eb0",
       "localImports": [
         "./playground_declarations.js?v=ps1-vab-api-1",
-        "./playground_monaco_completion.js?v=ps1-vab-api-1",
-        "./playground_monaco_definitions.js?v=sid-timed-1"
+        "./playground_monaco_completion.js?v=fm2610-code-monaco-1",
+        "./playground_monaco_definitions.js?v=vsu-monaco"
       ]
     },
     {
       "path": "playground/playground_monaco_completion.js",
       "sourcePath": "docs/playground/playground_monaco_completion.js",
-      "bytes": 45033,
-      "sha256": "ca6c6bf3acb8d1a5fc4246fc0e598b5603d221610353f8c063e0ed43249f5f49",
+      "bytes": 45274,
+      "sha256": "462dda6b2590377573c10fe535aff9788cea3e7804881821bdfe15879b125a02",
       "localImports": [
         "../js/megasynth-fm-presets.js"
       ]
@@ -718,8 +718,8 @@
     {
       "path": "playground/playground_monaco_definitions.js",
       "sourcePath": "docs/playground/playground_monaco_definitions.js",
-      "bytes": 32068,
-      "sha256": "604bde1eed90c72584ec6b97ff8521ce4b007955d88e83f6447f750d27d3d46a",
+      "bytes": 32074,
+      "sha256": "1871a79cc42a2fca0bc3f991a04483479672562369692e2e37ea2aa1d247c3a1",
       "localImports": []
     },
     {
@@ -905,9 +905,10 @@
     {
       "path": "synth-fm2608/preset.js",
       "sourcePath": "docs/synth-fm2608/preset.js",
-      "bytes": 11764,
-      "sha256": "713463da2d5a4f9aba0d975f2cf6f015406e1a11bee383bcb1721e2672b61c35",
+      "bytes": 11424,
+      "sha256": "e78855a0d7bbf08570c85c2f693b48b4a28762c1a9aba6522138d5b220f3b9ec",
       "localImports": [
+        "../js/adpcm_b_sample.js",
         "../js/megasynth-fm-presets.js"
       ]
     },
@@ -1047,8 +1048,8 @@
     {
       "path": "synth/synth_code_controls.js",
       "sourcePath": "docs/synth/synth_code_controls.js",
-      "bytes": 24399,
-      "sha256": "ca88288e72e3df425b6b4d20b0a0d7d266bba5b25ae5606e958857f49c30b6ef",
+      "bytes": 25184,
+      "sha256": "9fc03ec3ac716f3f0bd087d2d302332b6881dbd2821ee5a53f420a4fb8b0912c",
       "localImports": [
         "../playground/playground_monaco.js?v=synth-code-types-1&huc-source=2&sdsp-source=1",
         "./synth_code_declarations.js?v=megacd-cdda-1"
@@ -1057,8 +1058,8 @@
     {
       "path": "synth/synth_code_declarations.js",
       "sourcePath": "docs/synth/synth_code_declarations.js",
-      "bytes": 9200,
-      "sha256": "c8c530687ca9eaa9ab0ed9b65caf5752b90e0e0784b2b2dd6894fd1f1d9700d7",
+      "bytes": 9219,
+      "sha256": "c550de6d1ab2dd8d8b3f21bd14ead496065673e433b9966cf702be4e422a165b",
       "localImports": []
     },
     {
@@ -1083,8 +1084,8 @@
     {
       "path": "synth/synth_controls.js",
       "sourcePath": "docs/synth/synth_controls.js",
-      "bytes": 12385,
-      "sha256": "b272a8dc01c20abc6fa74c667b95846403777111102cd0a42e1154273756ea16",
+      "bytes": 14553,
+      "sha256": "e6578394892ed21a07a4b3cd1e16ac7e6ae6a25be0be189ca2a8eddd864c2eec",
       "localImports": []
     },
     {
@@ -1097,8 +1098,8 @@
     {
       "path": "synth/synth_envelope.js",
       "sourcePath": "docs/synth/synth_envelope.js",
-      "bytes": 13551,
-      "sha256": "f392668d9114022e41f31be9b613737c09c51b78bb4ec48999eef4c565aa493d",
+      "bytes": 13581,
+      "sha256": "2be9cb5bbb2ae15df4c72538d23fbbd639fe402c2ee524d09288115ed4a64025",
       "localImports": []
     },
     {
@@ -1120,8 +1121,8 @@
     {
       "path": "synth/synth_operator_envelope.js",
       "sourcePath": "docs/synth/synth_operator_envelope.js",
-      "bytes": 9649,
-      "sha256": "045d53bc9ce3ea2d25bcaf8ef7b9d8955409edc495770421571bdd64f743356a",
+      "bytes": 9721,
+      "sha256": "b951f27f750b821e93b84c31c178b9d9025a91acca8a5f6dd24207b5a08f8065",
       "localImports": [
         "./synth_envelope.js?v=synth-adsr-2"
       ]
@@ -1129,8 +1130,8 @@
     {
       "path": "synth/synth_output_visualizer.js",
       "sourcePath": "docs/synth/synth_output_visualizer.js",
-      "bytes": 3763,
-      "sha256": "1c210952b3d517c26d512f09a76911aa980617ef4849f8df63f0330d6b840af9",
+      "bytes": 5047,
+      "sha256": "efef54d8dc98b449ee3b408c276d32958bb2d58770d57d01ba677b89d0516725",
       "localImports": []
     },
     {
@@ -1152,7 +1153,7 @@
   ],
   "sourceCheck": {
     "inputs": 38,
-    "sdkVersion": "0.1.8-fm2608-source-mixer"
+    "sdkVersion": "0.1.8-fm2610-source-mixer"
   },
   "originalInputs": [
     {
@@ -1182,8 +1183,8 @@
     },
     {
       "path": "docs/js/adpcm_b_sample.js",
-      "bytes": 7109,
-      "sha256": "6cd2346c09713427384f14c152c03b2334928f10e618184a521790a7e9815f93"
+      "bytes": 7781,
+      "sha256": "616e80162180173f5ece40127c40c3009abc59de143cf7c962860374810f2829"
     },
     {
       "path": "docs/js/audio_decode.js",
@@ -1302,8 +1303,8 @@
     },
     {
       "path": "docs/js/playground_code_runtime.js",
-      "bytes": 29907,
-      "sha256": "9bcb1b9268fa0e4fdf5aa8506d889dfca3be21ed27c0f90c6f168bd9b4339b9b"
+      "bytes": 31323,
+      "sha256": "3591bcb94db9ef91dac23b7a5a4013b9498237046f807e2cf667e8258def9c30"
     },
     {
       "path": "docs/js/playground_duration.js",
@@ -1407,13 +1408,13 @@
     },
     {
       "path": "docs/js/soundchip_mixer.js",
-      "bytes": 26367,
-      "sha256": "c041315110e9b98119c37cea04b1c4bea308fb52cb591b53101e1e61213eb5bb"
+      "bytes": 26371,
+      "sha256": "9ca40aa5deb3bfe77943d403003465daa364c110fe4471c4d80719075ba266ad"
     },
     {
       "path": "docs/js/soundchip_mixer_presets.js",
-      "bytes": 3296,
-      "sha256": "7d254801a2856cd0ce5262e45496efdc85c756e7b7d74e00b56f4ff13dbf7d6d"
+      "bytes": 3285,
+      "sha256": "5c0ed11874d84c879def73ffe2ea5baf8858cfd88b9d9ef82e3ee43dfe5d479d"
     },
     {
       "path": "docs/js/soundchip_pitch.js",
@@ -1467,13 +1468,13 @@
     },
     {
       "path": "docs/js/vgm_file.js",
-      "bytes": 3428,
-      "sha256": "2539d82ea2b17f5d37b7f66e88bcc948acda4d906613358c14a1bd102c36bf48"
+      "bytes": 4439,
+      "sha256": "d783b36c048455722b6fd102838e1bd64032bec4e71bb58fe0e199ada1e33d35"
     },
     {
       "path": "docs/js/vgmplayer.js",
-      "bytes": 24207,
-      "sha256": "5e0788e0aee5e824b380b54d5d3f499b63c31a9189b3e36d971367aa49208ce3"
+      "bytes": 24492,
+      "sha256": "e051ba529a1e2197d5abd2b4480ad9619feaaeeafad6b331171ddb67ab610f4d"
     },
     {
       "path": "docs/js/ym2608.js",
@@ -1522,13 +1523,13 @@
     },
     {
       "path": "docs/js/ym2612vgm.js",
-      "bytes": 117637,
-      "sha256": "1587950d955d577262a11e754f533133b8194d65272e740c8b48b9f3b465e06b"
+      "bytes": 126794,
+      "sha256": "483634c23d44e4870159597843a454046b818ec8251bf457189281a2c7447078"
     },
     {
       "path": "docs/playground/playground_cassette.js",
-      "bytes": 14751,
-      "sha256": "685f14c303706e60f27809b2c53d84003e356d1ce774df523475799b245a3346"
+      "bytes": 15027,
+      "sha256": "f1db45389873ae03f34cc237678fce9f2f8babe2cbeed19ab83cb8c83cafa7cf"
     },
     {
       "path": "docs/playground/playground_declarations.js",
@@ -1547,18 +1548,18 @@
     },
     {
       "path": "docs/playground/playground_monaco.js",
-      "bytes": 23109,
-      "sha256": "f3ca7d8ed7b1e080d969b9cf6910d0219d6e94e9dfde8c665a5d839237fe84ea"
+      "bytes": 24383,
+      "sha256": "fee17e18446cc438ed24d7549f66e0d60bb96e54d434f7c6e8e25d2de54e6eb0"
     },
     {
       "path": "docs/playground/playground_monaco_completion.js",
-      "bytes": 45033,
-      "sha256": "ca6c6bf3acb8d1a5fc4246fc0e598b5603d221610353f8c063e0ed43249f5f49"
+      "bytes": 45274,
+      "sha256": "462dda6b2590377573c10fe535aff9788cea3e7804881821bdfe15879b125a02"
     },
     {
       "path": "docs/playground/playground_monaco_definitions.js",
-      "bytes": 32068,
-      "sha256": "604bde1eed90c72584ec6b97ff8521ce4b007955d88e83f6447f750d27d3d46a"
+      "bytes": 32074,
+      "sha256": "1871a79cc42a2fca0bc3f991a04483479672562369692e2e37ea2aa1d247c3a1"
     },
     {
       "path": "docs/playground/playground_virtual_files.js",
@@ -1567,8 +1568,8 @@
     },
     {
       "path": "docs/playground/tetorica-playground-globals.d.ts",
-      "bytes": 202858,
-      "sha256": "7d968988df3361b68eeeb2463c9d28c07b21bc3596203c361314fdcbd5128367"
+      "bytes": 203157,
+      "sha256": "68e7343d7751f0c1439b05b1c4660698abed3e9f46450d19f365b9187dd06f9c"
     },
     {
       "path": "docs/playground/tetorica-playground-ym2608.d.ts",
@@ -1677,8 +1678,8 @@
     },
     {
       "path": "docs/synth-fm2608/preset.js",
-      "bytes": 11764,
-      "sha256": "713463da2d5a4f9aba0d975f2cf6f015406e1a11bee383bcb1721e2672b61c35"
+      "bytes": 11424,
+      "sha256": "e78855a0d7bbf08570c85c2f693b48b4a28762c1a9aba6522138d5b220f3b9ec"
     },
     {
       "path": "docs/synth-fm2608/song_compatibility.js",
@@ -1742,13 +1743,13 @@
     },
     {
       "path": "docs/synth/synth_code_controls.js",
-      "bytes": 24399,
-      "sha256": "ca88288e72e3df425b6b4d20b0a0d7d266bba5b25ae5606e958857f49c30b6ef"
+      "bytes": 25184,
+      "sha256": "9fc03ec3ac716f3f0bd087d2d302332b6881dbd2821ee5a53f420a4fb8b0912c"
     },
     {
       "path": "docs/synth/synth_code_declarations.js",
-      "bytes": 9200,
-      "sha256": "c8c530687ca9eaa9ab0ed9b65caf5752b90e0e0784b2b2dd6894fd1f1d9700d7"
+      "bytes": 9219,
+      "sha256": "c550de6d1ab2dd8d8b3f21bd14ead496065673e433b9966cf702be4e422a165b"
     },
     {
       "path": "docs/synth/synth_code_output.js",
@@ -1762,8 +1763,8 @@
     },
     {
       "path": "docs/synth/synth_controls.js",
-      "bytes": 12385,
-      "sha256": "b272a8dc01c20abc6fa74c667b95846403777111102cd0a42e1154273756ea16"
+      "bytes": 14553,
+      "sha256": "e6578394892ed21a07a4b3cd1e16ac7e6ae6a25be0be189ca2a8eddd864c2eec"
     },
     {
       "path": "docs/synth/synth_draft_store.js",
@@ -1772,8 +1773,8 @@
     },
     {
       "path": "docs/synth/synth_envelope.js",
-      "bytes": 13551,
-      "sha256": "f392668d9114022e41f31be9b613737c09c51b78bb4ec48999eef4c565aa493d"
+      "bytes": 13581,
+      "sha256": "2be9cb5bbb2ae15df4c72538d23fbbd639fe402c2ee524d09288115ed4a64025"
     },
     {
       "path": "docs/synth/synth_expanded_tabs.js",
@@ -1787,13 +1788,13 @@
     },
     {
       "path": "docs/synth/synth_operator_envelope.js",
-      "bytes": 9649,
-      "sha256": "045d53bc9ce3ea2d25bcaf8ef7b9d8955409edc495770421571bdd64f743356a"
+      "bytes": 9721,
+      "sha256": "b951f27f750b821e93b84c31c178b9d9025a91acca8a5f6dd24207b5a08f8065"
     },
     {
       "path": "docs/synth/synth_output_visualizer.js",
-      "bytes": 3763,
-      "sha256": "1c210952b3d517c26d512f09a76911aa980617ef4849f8df63f0330d6b840af9"
+      "bytes": 5047,
+      "sha256": "efef54d8dc98b449ee3b408c276d32958bb2d58770d57d01ba677b89d0516725"
     },
     {
       "path": "docs/synth/synth_project_store.js",
@@ -1817,8 +1818,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 15537,
-      "sha256": "f9825ca9cc6b3c02f83ae3f2f60e5c5655ad359b51c1e683d155541a4d942932"
+      "bytes": 15945,
+      "sha256": "faa89bc97eef0f2beae671471baa39df89868f22cf87179a877b30455aeb1530"
     },
     {
       "path": "packages/virtual-files/LICENSE",
@@ -1942,8 +1943,8 @@
     },
     {
       "path": "third_party/soundchip-sdk.json",
-      "bytes": 1845,
-      "sha256": "b2c97fa6b743d2b3e55493bb2ae6a2f189db2df566194b94b5802f6bdf05f1bc"
+      "bytes": 2937,
+      "sha256": "19fbe5e84a405e96aa06f215bb5e8d61a1d729e524710ab5f03b3dc553f9e295"
     },
     {
       "path": "third_party/tetorica-soundchip-native/LICENSE",
@@ -1952,13 +1953,13 @@
     },
     {
       "path": "third_party/tetorica-soundchip-native/RELEASE-MANIFEST.json",
-      "bytes": 73659,
-      "sha256": "83c0adec744e8ddd04cbf733c6e83460bc5ff69eff39d7d772f4df454ca5f1cf"
+      "bytes": 74398,
+      "sha256": "a0a03fdc5132084cdf3a20b985d03c591d4c4704aa3e45bfb5e2d4ad1297858b"
     },
     {
       "path": "third_party/tetorica-soundchip-native/catalog/source_inventory.json",
-      "bytes": 157268,
-      "sha256": "fc055c2b3445afd9c102f9a6e750a480dc86eab3d19ebba60edb7a862f79b2c3"
+      "bytes": 157608,
+      "sha256": "d792fd6a4af18d4df77e875d71ac7799291a7f121c9b7c6f1c8acca1f847f1d0"
     },
     {
       "path": "third_party/tetorica-soundchip-native/scripts/build-wasm.sh",
@@ -1978,7 +1979,7 @@
     {
       "path": "third_party/tetorica-soundchip-native/sdk.json",
       "bytes": 305,
-      "sha256": "48b53d9cfee9ee7f8f9c6501fce6edfd5c530bd1e9878c8523285d4a7aaac2cf"
+      "sha256": "54708c79c36126dedbf5e147538b578555c7c755ff69c1062b8fcbe11f905deb"
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/tetorica_sega_psg/LICENSE",
@@ -2012,13 +2013,13 @@
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_adpcm.cpp",
-      "bytes": 22040,
-      "sha256": "74e5ded129ea7e532112e5b637d0a7bd4e127fd83331f1fac32011723051d4e0"
+      "bytes": 26540,
+      "sha256": "d2767f26790d4ff68b6ef3c472d21de4838effbbe7cad4dc36f0b374c2b6359a"
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_adpcm.h",
-      "bytes": 13752,
-      "sha256": "5933691971493b853a9be443f6e6fd74f63869aa21225f66dd89fc20de20914d"
+      "bytes": 15141,
+      "sha256": "b691d6bfd5d627561e5a8ee44dbf6a4a02cce37b43b8d7248228e6438e0a7811"
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_fm.h",
@@ -2027,8 +2028,8 @@
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_fm.ipp",
-      "bytes": 59507,
-      "sha256": "aaf9e663d706aa4d5df828bb97b71a7ba75aea77ae9636cd07edb3754aa2eae6"
+      "bytes": 59684,
+      "sha256": "a2a75104ea1d21097be06e1b8ec82d4f5d491c015c245fb1ef56e99a4e830962"
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_misc.cpp",
@@ -2042,8 +2043,8 @@
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_opl.cpp",
-      "bytes": 67501,
-      "sha256": "6f0c68b4d7126f63231b889e12489732088d129c99aa4aa61a1d2d085bc1f501"
+      "bytes": 68278,
+      "sha256": "7c54d79bf931b386f318c8678f41d11043b99ded6049993bdd75635becfd1309"
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_opl.h",
@@ -2052,8 +2053,8 @@
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_opm.cpp",
-      "bytes": 17474,
-      "sha256": "ecb9262d2294ca241e536cfefb1b8196a565036af0047867761778b48fb86940"
+      "bytes": 17567,
+      "sha256": "8b6e79f388ae6ffc3a4fb9ebe6b7356318ead3dfb9215b65741b6cc109cba8b8"
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_opm.h",
@@ -2062,8 +2063,8 @@
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_opn.cpp",
-      "bytes": 68238,
-      "sha256": "0babc16706b0039ea5e515e8672373ad0b567d93b3cdd58d18af664e179888f2"
+      "bytes": 68935,
+      "sha256": "cb97515399d87ab97f1b103c13065c1fb11e71552e4e77392bfbae62048926f4"
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_opn.h",
@@ -2087,8 +2088,8 @@
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_opz.cpp",
-      "bytes": 28628,
-      "sha256": "9df7d0abc85beb49c1f54597b0d05058fd4d06cad970e4bee3fff05fc520d273"
+      "bytes": 28721,
+      "sha256": "62f004468a089e55b5fba99245b18eb2e6de242e1fc788d9f81317f57c49d839"
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_opz.h",
@@ -2097,8 +2098,8 @@
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_pcm.cpp",
-      "bytes": 21684,
-      "sha256": "3099d770b876dcdcb8a4c15df48fcc3475f22eca5a144b66581bfa7ebbf499ab"
+      "bytes": 21800,
+      "sha256": "336cd0c227fe4f3ec7c8afe21e41323cca7e5913c2c284e4a01e4244f068c082"
     },
     {
       "path": "third_party/tetorica-soundchip-native/vendor/ymfm/ymfm_pcm.h",
@@ -2133,7 +2134,7 @@
   ],
   "sourceArchive": {
     "path": "sources/fm2608-synth-browser-inputs.zip",
-    "bytes": 1015183,
-    "sha256": "6d0ffe7ba946390390bbf697cb20d2ffcf4fd1f68e97adbcb752665a56142f42"
+    "bytes": 1023166,
+    "sha256": "af973d5c779c25e17dfe938b27557e28ef6b78e6f6980f96bbe85eca6872d58b"
   }
 }
