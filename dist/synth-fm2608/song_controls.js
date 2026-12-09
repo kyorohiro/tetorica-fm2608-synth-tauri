@@ -10,7 +10,7 @@ const timeLabel = seconds => {
 
 /** Keep project files and the reference transport independent of Code edits. */
 export function setupFm2608SongControls({project,files,ensureAudio,getAudio,
-  beforePlay = async () => {},getSettings,onCapture,onViewChange = () => {},onStateChange = () => {},onOutputMixChange = () => {},
+  beforePlay = async () => {},getSettings,onCapture,onViewChange = () => {},onStateChange = () => {},onPlaybackState = () => {},onOutputMixChange = () => {},
   beforeTransport = () => {},
   getSelection,setStatus = () => {},document:doc = globalThis.document} = {}) {
   const node = id => doc.getElementById(id);
@@ -39,6 +39,7 @@ export function setupFm2608SongControls({project,files,ensureAudio,getAudio,
     await ensureAudio();
   },onState:next => {
     state = next;
+    onPlaybackState(next);
     const mixSignature = JSON.stringify(next.outputMix);
     if (mixSignature !== outputMixSignature) {
       outputMixSignature = mixSignature;
@@ -77,7 +78,7 @@ export function setupFm2608SongControls({project,files,ensureAudio,getAudio,
     node('songPause').disabled = playback !== 'playing';
     node('songStop').disabled = !['playing','paused','seeking'].includes(playback);
     node('songControls').hidden = !loaded;
-    node('songCapture').disabled = !snapshot() || current.busy || current.preparingAudition || getSelection().section === 'mixer';
+    node('songCapture').disabled = !snapshot() || current.busy || current.preparingAudition || ['mixer','setting'].includes(getSelection().section);
     const position = current.positionSeconds ?? 0, duration = current.durationSeconds ?? 0;
     const seek = node('songSeek');
     seek.max = String(Math.max(1,duration));
@@ -254,6 +255,7 @@ export function setupFm2608SongControls({project,files,ensureAudio,getAudio,
   const unwatch = project.onDidChange(refreshFiles);
   refreshFiles();
   return {player,selectFile,setView,snapshot,applyDisplayEdit,ensureEditable,refresh:render,
+    playingSnapshot:() => state?.playing ? state.songLiveState : null,
     isViewing:() => view === 'song' && Boolean(sourceData),
     getState:() => player.getState(),getChip:() => player.getChip(),
     setKeyMask(channel,mask) {

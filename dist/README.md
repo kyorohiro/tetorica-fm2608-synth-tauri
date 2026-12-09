@@ -38,11 +38,17 @@ considers both the fresh decoder and Repeat reset. It reduces the initial
 flat section without changing the PCM target, tuning, length or gain. The
 canvas still shows decoded ADPCM, so its 4-bit quantization remains visible.
 Other generated waves, drawings and newly loaded audio use a bounded lookahead
-ADPCM encoder. It checks possible future codes rather than choosing solely by
-the next decoded sample. Candidate output is checked against the ordinary
-encoder for fresh and Repeat decoding. Source PCM timing, amplitude and length
-are retained; existing preset bytes are not rewritten. To regenerate a saved
-wave, press its **Software wave** button or reload the original audio.
+ADPCM encoder. It scores the samples played by ymfm at End. In a 64-byte
+cycle, the core plays nibbles 0–123 and then nibble 127. A native regression
+test changes nibbles 124–126 independently of nibble 127 and compares the
+rendered output. The sample preview and its WAV export follow that same order
+for both presets and captured song samples. Start and End use byte addresses
+with an exclusive End. Short, block-aligned loops fit their cycle to the audible
+frames. For loops of up to 128 source frames with a large edge at the wrap,
+the encoder can rotate the cycle to reduce the transient at predictor reset.
+One-shot imports keep their original onset. The sample rate, programmed byte
+range and existing preset data are preserved. To regenerate a saved wave,
+press its **Software wave** button or reload the original audio.
 
 ADPCM is lossy: a fresh decoder starts at zero with a small prediction step,
 so a Saw beginning at −0.6 cannot reach that level immediately. Abrupt waveform
@@ -74,12 +80,31 @@ retains portable Files/settings/identity; already-retired performance state is
 not resumed automatically. Import / Export → Cassette · ZIP retain the existing
 project format.
 
-Import and export FM patches as TFI or VGI from the top-left menu. A complete
+Import FM patches as TFI or VGI from the top-left menu. **Export → All FM instruments · ZIP**
+writes the built-in library and the FM voices in Files, including drafts, as both TFI and VGI.
+A full OPNA preset contributes six channel patches. A single FM voice extracted from a song
+contributes its captured patch. Keep the JSON for operator AM, key masks, LFO and CH3 tuning.
+A complete
 OPNA sound, including its ADPCM sample, can be saved as a JSON preset in Files.
+To capture a single FM voice, pause playback, select a physical FM channel and click
+**Save CH**. Files creates a new preset under `/presets/`. Repeat captures get
+numbered names. Choose **Setting → FM Save CH format** for JSON (default), TFI
+or VGI. Open a captured file in Files to recall its voice.
+
+In the FM tab, **Saved FM presets** lists playable FM patches. Select a JSON, TFI or VGI entry to recall it with Files closed. CH3 special tuning is stored in JSON.
+
+In the SSG tab, **Saved SSG presets** shows the destination of each preset.
+**CH1–CH3** restores the named channel and any shared noise or envelope settings it uses.
+**All 3 CH** restores the three voices and both shared generators.
+
 The Mixer provides software channel mutes shared by Keyboard and Code.
 The preset embeds the selected ADPCM memory range, including successful sample
 uploads made by Code. Absolute sample addresses and the original playback tuning
 are retained.
+
+In ADPCM, **Save sample…** saves the selected 32-byte-aligned memory range and its playback rate, reference key, level, pan and Repeat settings under `/presets/`. The OPNA sample ZIP contains `sample.adpcm-b` and `sample.json`. Pause a reference song to capture its recorded bytes, then choose the sample under **Saved samples** in the ADPCM tab to play it on the keyboard.
+
+In Rhythm, choose a drum and use **Save CH** to capture its voice level and left/right outputs, including while a reference song is paused. Choose **Saved drum settings** in the Rhythm tab to recall a capture for the selected drum. The other five voices and the shared Rhythm level keep their settings. Files and the general preset list can also open these captures.
 
 The rhythm sounds use Tetorica's original synthetic rhythm ROM. Its source and
 BSD-3-Clause license are included in the standalone package.

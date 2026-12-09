@@ -1,3 +1,4 @@
+import {SSG_CHANNEL_FORMAT,applySsgChannel} from '../synth/opn_ssg_capture.js';
 import {FM2608_TIMED_EXAMPLE,FM2608_RHYTHM_EXAMPLE,FM2608_ADPCM_EXAMPLE} from './code_examples.js';
 // OPNA Code project data. Restoring Files never creates audio or runs Code.
 import {createVirtualFileSystem,isCheckpointPath} from '../js/tetorica_virtual_files/filesystem.js';
@@ -5,8 +6,11 @@ import {normalizeVirtualPath} from '../js/tetorica_virtual_files/path.js';
 import {createPlaygroundCassetteZip,loadPlaygroundCassette} from '../playground/playground_cassette.js';
 import {createSynthCodeProject} from '../synth/synth_code_project.js?code-files-scope=2';
 import {createSynthProjectStore} from '../synth/synth_project_store.js?v=draft-reconnect-1';
-import {readPreset,createDefaultPreset} from './preset.js';
+import {readPreset,readFmPreset,createDefaultPreset} from './preset.js';
 
+export const FM2608_RHYTHM_VOICE_FORMAT='tetorica-fm2608-rhythm-voice';
+export const FM2608_SSG_FORMAT='tetorica-fm2608-ssg';
+export const FM2608_VOICE_FORMAT='tetorica-fm2608-fm';
 export const FM2608_PROJECT_FORMAT='tetorica-fm2608-code-project';
 export const FM2608_PROJECT_MANIFEST='/fm2608-synth.project.json';
 export const FM2608_PROJECT_STORAGE_KEY='tetorica-fm2608-synth-project-v1';
@@ -32,8 +36,52 @@ function pathForUser(path){path=normalizeVirtualPath(path);if(path==='/'||path==
  * Only explicit sound selection applies this data to the current OPNA. */
 export function readFm2608ProjectSound(data){
   const value=typeof data==='string'||ArrayBuffer.isView(data)||data instanceof ArrayBuffer?JSON.parse(text(data)):data;
+  if(value?.format===FM2608_RHYTHM_VOICE_FORMAT){
+    const {channel,section}=value.importedVoice??{};
+    const preset=createDefaultPreset();
+    if(value.version!==1||section!=='rhythm'||!Number.isInteger(channel)||channel<0||channel>=preset.rhythm.voices.length)
+      throw Error('Invalid rhythm voice preset.');
+    preset.rhythm.voices[channel]=value.voice;
+    return readPreset({...preset,name:value.name});
+  }
+  if(value?.format===SSG_CHANNEL_FORMAT){
+    const preset=createDefaultPreset();
+    return readPreset({...preset,name:'SSG CH'+(value.channel+1),ssg:applySsgChannel(preset.ssg,value,'volume')});
+  }
+  if(value?.format===FM2608_SSG_FORMAT){
+    if(value.version!==1)throw Error('Unsupported SSG preset version.');
+    return readPreset({...createDefaultPreset(),name:value.name,ssg:value.ssg});
+  }
+  if(value?.format===FM2608_VOICE_FORMAT){
+    const channel=value.importedVoice?.channel;
+    if(value.version!==1||value.importedVoice?.section!=='fm'||(channel!=='auto'&&(!Number.isInteger(channel)||channel<0||channel>=6)))throw Error('Invalid FM voice preset.');
+    const preset=createDefaultPreset();
+    return readPreset({...preset,name:value.name,fm:Array(6).fill(value.voice),lfo:value.lfo,channel3:value.channel3??preset.channel3});
+  }
   if(value?.format!=='tetorica-fm2608-synth')return null;
   return readPreset(value);
+}
+export function readFm2608BankVoices(text, path) {
+  let value;
+  try { value = JSON.parse(text); }
+  catch (error) {
+    if (/\.(?:opna|fm)\.json$/i.test(path)) throw error;
+    return [];
+  }
+  if (value?.format === FM2608_VOICE_FORMAT) return [readFm2608ProjectSound(value).fm[0]];
+  if (value?.format !== 'tetorica-fm2608-synth' || (value.importedVoice && value.importedVoice.section !== 'fm')) return [];
+  if (value.version !== 1 || !Array.isArray(value.fm) || value.fm.length !== 6) throw Error('Invalid OPNA FM channels.');
+  const channel = value.importedVoice?.channel;
+  if (value.importedVoice && channel !== 'auto') {
+    if (!Number.isInteger(channel) || channel < 0 || channel >= 6) throw Error('Invalid imported FM channel.');
+    return [readFmPreset(value.fm[channel])];
+  }
+  const fm = value.fm.map(readFmPreset);
+  if (channel === 'auto') {
+    const first = JSON.stringify(fm[0]);
+    if (fm.every(voice => JSON.stringify(voice) === first)) return [fm[0]];
+  }
+  return fm;
 }
 function validateFiles(fs){
   let total=0;

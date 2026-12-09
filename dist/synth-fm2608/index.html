@@ -12,14 +12,6 @@
 </head>
 <body>
   <main>
-    <header class="masthead">
-      <a class="laboratory-link" href="https://kyorohiro.github.io/hello_ymfm_wasm/index.html">Tetorica <span>Sound Laboratory</span></a>
-      <nav aria-label="Sound Laboratory">
-        <a href="https://kyorohiro.github.io/hello_ymfm_wasm/synth/index.html">FM2612 Synth</a>
-        <a href="https://kyorohiro.github.io/hello_ymfm_wasm/synth-spu/index.html">SPU Synth</a>
-        <a href="https://kyorohiro.github.io/hello_ymfm_wasm/playground/index.html?mode=pc98">Playground</a>
-      </nav>
-    </header>
     <article class="synth-shell" aria-labelledby="synthTitle">
       <header class="synth-heading">
         <div class="title-row">
@@ -37,27 +29,28 @@
               <section class="synth-menu-section synth-menu-actions"><h2>Export</h2>
                 <div id="opnaMenuProjectExport"></div>
                 <button id="exportSoundButton" type="button">OPNA preset · JSON</button>
-                <button id="exportTfiButton" type="button">Selected FM · TFI</button>
-                <button id="exportVgiButton" type="button">Selected FM · VGI</button>
+                <button id="exportFmBankButton" type="button">All FM instruments · ZIP</button>
                 <div id="opnaMenuFileExport"></div>
               </section>
               <section class="synth-menu-section"><p>System default · Web Audio</p><a href="./README.md">Guide and source</a></section>
+              <nav class="synth-menu-section synth-menu-actions" aria-label="Sound Laboratory">
+                <a href="https://kyorohiro.github.io/hello_ymfm_wasm/index.html">Tetorica Sound Laboratory</a>
+                <a href="https://kyorohiro.github.io/hello_ymfm_wasm/synth/index.html">FM2612 Synth</a>
+                <a href="https://kyorohiro.github.io/hello_ymfm_wasm/synth-spu/index.html">SPU Synth</a>
+                <a href="https://kyorohiro.github.io/hello_ymfm_wasm/playground/index.html?mode=pc98">Playground</a>
+              </nav>
             </div>
           </details>
-          <div class="product-identity">
-            <img class="product-icon" src="../tetorica_fm2608_synth.webp" width="112" height="112" alt="" decoding="async">
-            <div class="product-copy">
-              <h1 id="synthTitle">Tetorica <span class="product-name">FM2608 Synth</span></h1>
-              <p class="description">YM2608 / OPNA · FM · SSG · Rhythm · ADPCM-B</p>
-            </div>
+          <h1 id="synthTitle">Tetorica <span class="product-name">FM2608 Synth</span></h1>
+          <div class="transport-actions workspace-actions">
+            <button id="opnaFilesToggle" type="button" aria-expanded="false" aria-controls="opnaFilesPanel">Files</button>
+            <div class="opna-workspace-switch" role="group" aria-label="Workspace layout"><button id="synthWorkspaceCodeButton" type="button" aria-pressed="false" aria-controls="synthExpandedCodeSlot">Code</button><button id="synthWorkspaceSynthButton" type="button" aria-pressed="true" aria-controls="opnaSynthEditor">Synth</button></div>
           </div>
         </div>
         <div class="audio-toolbar">
           <div class="transport-actions">
             <button id="startAudio" class="primary" type="button">Enable audio</button>
             <button id="stopAudio" type="button">Stop all sound</button>
-            <button id="opnaFilesToggle" type="button" aria-expanded="false" aria-controls="opnaFilesPanel">Files</button>
-            <div class="opna-workspace-switch" role="group" aria-label="Workspace layout"><button id="synthWorkspaceCodeButton" type="button" aria-pressed="false" aria-controls="synthExpandedCodeSlot">Code</button><button id="synthWorkspaceSynthButton" type="button" aria-pressed="true" aria-controls="opnaSynthEditor">Synth</button></div>
           </div>
           <label class="master-control" for="masterVolume"><span>Master</span>
             <input id="masterVolume" type="range" min="0" max="3.8" step="0.01" value="0.7" aria-label="Master volume">
@@ -97,14 +90,23 @@
             <button id="tab-rhythm" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="panel-rhythm" data-section="rhythm">Rhythm</button>
             <button id="tab-adpcm" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="panel-adpcm" data-section="adpcm">ADPCM</button>
             <button id="tab-mixer" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="panel-mixer" data-section="mixer">Mixer</button>
+            <button id="tab-setting" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="panel-setting" data-section="setting">Setting</button>
           </div>
 
           <div id="channelBar" class="opna-channel-bar">
             <div id="channelTabs" role="tablist" aria-label="Auto and physical channels"></div>
             <label class="check-control"><input id="liveUpdate" type="checkbox" checked>Auto update</label>
+            <button type="button" id="saveAdpcmSample" hidden>Save sample…</button>
+            <button type="button" id="saveRhythmChannel" hidden disabled>Save CH</button>
+            <button type="button" id="saveSsgChannel" hidden disabled>Save CH</button>
+            <button type="button" id="saveFmChannel" disabled>Save CH</button>
+          <label id="fmOverviewLabel" class="check-control"><input id="showFmOverview" type="checkbox">Show all FM channels</label>
+            <label id="ssgOverviewLabel" class="check-control" hidden><input id="showSsgOverview" type="checkbox" aria-controls="ssgOverview">Show all SSG channels</label>
             <details class="inline-help"><summary aria-label="About channel selection">?</summary><p>Auto allocates keyboard notes across the section's channels. Editing a value in Auto applies that value to all channels. Selecting Auto preserves each channel's settings until you edit. CH selection aligns the displayed settings and keyboard target. Auto update follows Code or song writes on a selected CH.</p></details>
           </div>
           <p id="channelReadout" class="subtext" role="status">FM · Auto · 6 hardware channels</p>
+
+          <div class="ssg-overview" id="ssgOverview" hidden></div>
 
           <section class="spu-monitor" aria-label="Audio monitor">
             <div class="opna-monitor-toolbar">
@@ -117,35 +119,40 @@
             </div>
             <p id="visualizerDescription">Live output level after Master volume.</p>
             <div class="monitor-body">
-              <div class="monitor-plot"><canvas id="outputCanvas" width="900" height="210" role="img" aria-label="Live OPNA output"></canvas></div>
+              <div class="monitor-plot">
+                <section id="fmEnvelope" aria-label="Operator envelope">
+                  <div class="envelope-toolbar"><button type="button" class="op-color-1" data-envelope-operator="1">OP1</button><button type="button" class="op-color-2" data-envelope-operator="2">OP2</button><button type="button" class="op-color-3" data-envelope-operator="3">OP3</button><button type="button" class="op-color-4" data-envelope-operator="4" aria-pressed="true">OP4</button></div>
+                  <div class="operator-envelope-plot"><canvas data-operator-envelope width="850" height="200" aria-label="Editable operator envelope"></canvas><button type="button" data-envelope-handle="attack" class="envelope-handle">A</button><button type="button" data-envelope-handle="decay" class="envelope-handle">D</button><button type="button" data-envelope-handle="sustain" class="envelope-handle">S</button><button type="button" data-envelope-handle="release" class="envelope-handle">R</button></div>
+                  <p data-envelope-readout class="subtext"></p>
+                </section>
+                <canvas id="outputCanvas" hidden width="900" height="210" role="img" aria-label="Live OPNA output"></canvas></div>
               <label class="monitor-pitch" for="pitchBend"><span>Pitch</span><input id="pitchBend" type="range" min="-2" max="2" step="0.01" value="0" aria-label="Software pitch bend"><output id="pitchValue">+0.00</output></label>
+              <label class="monitor-pitch" for="monitorMod" title="FM vibrato depth · shared LFO"><span>Mod</span><input id="monitorMod" type="range" min="0" max="127" step="1" value="0" aria-label="Monitor FM modulation" aria-valuetext="0%"><output id="monitorModValue" for="monitorMod">0%</output></label>
             </div>
           </section>
 
           <section id="panel-fm" class="opna-panel" role="tabpanel" aria-labelledby="tab-fm">
+            <div id="fmOverview" hidden></div>
             <div class="section-heading"><h2>FM · 4 operators</h2>
               <label class="instrument-preset-control">Builtin <select id="fmPreset" aria-label="Builtin FM sound"></select></label>
+              <label class="instrument-preset-control">Saved FM presets <select id="fmPresetPicker" disabled></select></label>
               <details class="inline-help"><summary aria-label="About FM controls">?</summary><p>Each of six FM channels has four operators and one of eight algorithms. In the routing expression, arrows show modulation and + combines signals. OP colors match the control rows and envelope guides. TL controls operator attenuation. AR, D1R, D2R, SL and RR shape its envelope, and RS changes envelope rates with pitch. AM, AMS and PMS use the shared hardware LFO. SSG-EG is an FM envelope feature. The separate SSG tab controls OPNA's three square-wave channels.</p></details>
             </div>
             <div id="fmCommonControls" class="opna-control-grid"></div>
             <p id="fmAlgorithm" class="opna-algorithm" aria-label="FM algorithm routing"></p>
             <div class="opna-operator-scroll"><div id="operatorHeader" class="operator-header"></div><div id="operatorControls"></div></div>
-            <details id="fmEnvelope" class="opna-card" open><summary>Operator envelope</summary>
-              <div class="envelope-toolbar"><button type="button" class="op-color-1" data-envelope-operator="1">OP1</button><button type="button" class="op-color-2" data-envelope-operator="2">OP2</button><button type="button" class="op-color-3" data-envelope-operator="3">OP3</button><button type="button" class="op-color-4" data-envelope-operator="4" aria-pressed="true">OP4</button></div>
-              <div class="operator-envelope-plot"><canvas data-operator-envelope width="850" height="200" aria-label="Editable operator envelope"></canvas><button type="button" data-envelope-handle="attack" class="envelope-handle">A</button><button type="button" data-envelope-handle="decay" class="envelope-handle">D</button><button type="button" data-envelope-handle="sustain" class="envelope-handle">S</button><button type="button" data-envelope-handle="release" class="envelope-handle">R</button></div>
-              <p data-envelope-readout class="subtext"></p>
-            </details>
-            <details class="opna-card"><summary>Shared hardware LFO</summary><div id="lfoControls" class="opna-control-grid"></div></details>
-            <details id="channel3Controls" class="opna-card"><summary>CH3 special mode / CSM</summary>
-              <div class="opna-channel3-toolbar"><label>Mode <select id="channel3Mode"><option value="normal">Normal</option><option value="special">Special · four pitches</option><option value="csm">CSM · Timer A</option></select></label><details class="inline-help"><summary aria-label="About CH3 modes">?</summary><p>Special mode gives each CH3 operator its own frequency. CSM uses Timer A to retrigger all four CH3 envelopes. These are shared YM2608 hardware settings. Selecting either mode switches the keyboard to CH3. The keyboard transposes the four frequencies together, preserving their ratios. Operator gates apply to normal and Special notes. CSM triggers all four operators.</p></details></div>
+
+            <section id="channel3Controls" aria-label="CH3 special mode and CSM" hidden>
+              <div class="opna-channel3-toolbar"><span>CH3</span><div id="channel3Mode" role="group" aria-label="CH3 mode"><button type="button" data-mode="normal" aria-pressed="true">Normal</button><button type="button" data-mode="special" aria-pressed="false">Special</button><button type="button" data-mode="csm" aria-pressed="false">CSM</button></div><details class="inline-help"><summary aria-label="About CH3 modes">?</summary><p>Special mode gives each CH3 operator its own frequency. CSM uses Timer A to retrigger all four CH3 envelopes. These are shared YM2608 hardware settings. Selecting either mode switches the keyboard to CH3. The keyboard transposes the four frequencies together, preserving their ratios. Operator gates apply to normal and Special notes. CSM triggers all four operators.</p></details></div>
               <div id="channel3Timer" class="opna-control-grid"></div>
               <div id="channel3Frequencies" class="opna-channel3-frequencies"></div>
               <p id="channel3Status" class="subtext" role="status"></p>
-            </details>
+            </section>
           </section>
 
           <section id="panel-ssg" class="opna-panel" role="tabpanel" aria-labelledby="tab-ssg" hidden>
             <div class="section-heading"><h2>SSG · Tone + Noise</h2><details class="inline-help"><summary aria-label="About SSG">?</summary><p>Each of three SSG channels mixes Tone and Noise. Noise period and the hardware envelope are shared by all three channels. Enabling Envelope routes the shared envelope to this channel's volume. Writing its shape restarts the shared envelope. SSG has mono output.</p></details></div>
+            <label class="instrument-preset-control">Saved SSG presets <select id="ssgPresetPicker" disabled></select></label>
             <div id="ssgControls" class="opna-control-grid"></div>
             <div class="opna-card"><h3>Shared noise</h3><div id="noiseControls" class="opna-control-grid"></div></div>
             <div class="opna-card"><h3>Shared hardware envelope</h3><div id="ssgEnvelopeControls" class="opna-control-grid"></div><canvas id="ssgEnvelopeCanvas" width="850" height="140" aria-label="Shared SSG envelope shape"></canvas></div>
@@ -153,13 +160,19 @@
 
           <section id="panel-rhythm" class="opna-panel" role="tabpanel" aria-labelledby="tab-rhythm" hidden>
             <div class="section-heading"><h2>Rhythm · 6 fixed sounds</h2><details class="inline-help"><summary aria-label="About Rhythm">?</summary><p>The six hardware rhythm voices use the bundled Tetorica synthetic rhythm ROM. Each voice has its own hardware level and left / right output gates. Level is a register value. In Auto, each pad shows a keyboard key that triggers its voice. Selecting a physical voice sends all note keys to that voice. Clicking a pad always triggers its named sound.</p></details></div>
+            <label class="instrument-preset-control">Saved drum settings <select id="rhythmPresetPicker" disabled><option value="">Select a drum…</option></select></label>
+            <label class="check-control"><input id="showRhythmOverview" type="checkbox">Show all rhythm voices</label>
+            <div class="rhythm-overview" id="rhythmOverview" hidden>
+              <table aria-label="All rhythm voices"><thead><tr><th>Voice</th><th>Last command</th><th>Level</th><th>Pan</th></tr></thead><tbody></tbody></table>
+              <div>Shared level <output id="rhythmOverviewLevel"></output></div>
+            </div>
             <div id="rhythmSharedControls" class="opna-control-grid"></div><div id="rhythmPads" class="opna-rhythm-pads" role="group" aria-label="Rhythm pads"></div><div id="rhythmControls" class="opna-control-grid"></div>
             <p class="subtext">Tetorica synthetic rhythm ROM · <a href="https://kyorohiro.github.io/hello_ymfm_wasm/assets/opna-rhythm/LICENSE">BSD-3-Clause</a></p>
           </section>
 
           <section id="panel-adpcm" class="opna-panel" role="tabpanel" aria-labelledby="tab-adpcm" hidden>
             <div class="section-heading"><h2>ADPCM-B · 1 sample voice</h2><details class="inline-help"><summary aria-label="About ADPCM-B">?</summary><p>Audio is downmixed to mono and encoded as YM2608 ADPCM-B. Root note is a software tuning reference. Base rate sets the playback speed at Root note. Keyboard notes transpose this rate, and Playback shows the current hardware rate. Repeat loops the complete selected sample. The memory range is aligned to 32 encoded bytes. Drawing re-encodes the sample on release.</p><p>Generated waves, drawings and loaded audio use software ADPCM encoding. The editor shows the first decoding pass after reset; Waveform above shows running output. A fresh decoder starts near zero, so sharp Saw / Square edges cannot be reproduced exactly. Keyboard release and Code noteOff request a 12 ms software fade rendered on the audio thread, including for imported samples. Raw keyOff remains immediate. Small volume-quantization steps can remain.</p></details></div>
-            <div class="sample-actions"><button id="loadAudioButton" type="button">Load audio…</button><button id="saveWaveButton" type="button">Export WAV</button><label class="check-control"><input id="drawWave" type="checkbox">Draw waveform</label></div>
+            <div class="sample-actions"><label class="instrument-preset-control">Saved samples <select id="adpcmSamplePicker" disabled><option value="">No saved samples</option></select></label><button id="loadAudioButton" type="button">Load audio…</button><button id="saveWaveButton" type="button">Export WAV</button><label class="check-control"><input id="drawWave" type="checkbox">Draw waveform</label></div>
             <div id="adpcmControls" class="opna-control-grid"></div>
             <canvas id="waveCanvas" width="900" height="210" role="img" aria-label="ADPCM decoded sample waveform"></canvas>
             <div class="opna-wave-shapes" role="group" aria-label="Software waveform generators"><span>Software wave</span><button type="button" data-wave-shape="sine">Sine</button><button type="button" data-wave-shape="triangle">Triangle</button><button type="button" data-wave-shape="saw">Saw</button><button type="button" data-wave-shape="square">Square</button></div>
@@ -180,6 +193,14 @@
             <div id="mixerControls" class="opna-mixer"></div>
           </section>
 
+          <section id="panel-setting" class="opna-panel" role="tabpanel" aria-labelledby="tab-setting" hidden>
+            <label><input id="showAllChannels" type="checkbox"> Show all channel states in sound chip tabs</label>
+          <label><input id="adpcmStatusDetails" type="checkbox" checked> Show ADPCM parameter values in VGM status lines</label>
+            <label><input id="highlightChannels" checked type="checkbox"> Highlight active channels and sound tabs</label>
+          <label>FM Save CH format <select id="fmCaptureFormat"><option value="fm.json">JSON (.fm.json)</option><option value="tfi">TFI</option><option value="vgi">VGI</option></select></label>
+          <div><label><input id="protectFmPresets" type="checkbox" checked> Save FM edits to Auto and CH presets only</label></div>
+          <div><label><input id="protectSsgPresets" type="checkbox" checked> Save SSG edits to current.ssg.json only</label></div>
+          </section>
           <section class="instrument-toolbar" aria-label="Saved OPNA settings">
             <label class="instrument-name-control" for="instrumentName">Name <input id="instrumentName" type="text" maxlength="80" value="OPNA Sine" autocomplete="off"></label>
             <label class="instrument-preset-control" for="opnaPresetSelect">Saved sounds <select id="opnaPresetSelect" disabled><option value="">No playable presets</option></select></label>
@@ -196,7 +217,8 @@
             </div>
             <div id="synthKeyboardPanel" role="tabpanel" aria-labelledby="synthInputKeyboardTab">
               <div class="keyboard-toolbar"><div class="octave-control"><button id="octaveDown" type="button" aria-label="Lower keyboard octave">−</button><span>Octave <output id="octaveValue">+0</output></span><button id="octaveUp" type="button" aria-label="Raise keyboard octave">+</button></div><p id="keyboardHint" class="subtext">Keyboard and Code share this OPNA.</p></div>
-              <div class="performance-keyboard"><label class="monitor-pitch keyboard-wheel" for="keyboardPitchBend"><span>Pitch</span><input id="keyboardPitchBend" type="range" min="-2" max="2" step="0.01" value="0" aria-label="Keyboard software pitch bend"><output id="keyboardPitchValue">+0.00</output></label><div id="keyboard" class="keyboard-mount"></div></div>
+              <div class="performance-keyboard"><label class="monitor-pitch keyboard-wheel" for="keyboardPitchBend"><span>Pitch</span><input id="keyboardPitchBend" type="range" min="-2" max="2" step="0.01" value="0" aria-label="Keyboard software pitch bend"><output id="keyboardPitchValue">+0.00</output></label>
+              <label class="monitor-pitch keyboard-wheel" for="keyboardMod" title="FM vibrato depth · shared LFO"><span>Mod</span><input id="keyboardMod" type="range" min="0" max="127" step="1" value="0" aria-label="Keyboard FM modulation" aria-valuetext="0%"><output id="keyboardModValue" for="keyboardMod">0%</output></label><div id="keyboard" class="keyboard-mount"></div></div>
             </div>
             <div id="synthCodePanel" class="opna-code-panel" role="tabpanel" aria-labelledby="synthInputCodeTab" hidden>
               <div class="opna-code-toolbar"><button id="synthCodeRunButton" class="primary" type="button">Run</button><button id="synthCodeApplyButton" type="button" disabled>Apply</button><button id="synthCodeStopButton" type="button" disabled>Stop</button><span id="synthCodeState" role="status">Idle</span></div>

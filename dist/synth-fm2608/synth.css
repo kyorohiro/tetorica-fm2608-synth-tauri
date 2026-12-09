@@ -106,7 +106,7 @@ input[data-boosted="true"] { accent-color:#eb8c35; }
 .opna-card { margin:16px 0; border:1px solid var(--line); border-radius:10px; padding:14px; background:#ffffff70; }
 .opna-card > summary { font-size:.8rem; font-weight:700; cursor:pointer; }
 .opna-card h3 { margin:0 0 10px; font-size:.8rem; }
-.envelope-toolbar { display:flex; gap:6px; margin:14px 0 10px; }
+.envelope-toolbar { display:flex; gap:6px; margin:0; }
 .envelope-toolbar button { min-height:27px; padding:4px 12px; font-size:.71rem; }
 .envelope-toolbar button[data-envelope-operator] { color:var(--operator-color); background:#14232b; border-color:#47606b; box-shadow:none; }
 .envelope-toolbar button[data-envelope-operator][aria-pressed="true"] { background:#263e47; border-color:currentColor; }
@@ -118,7 +118,6 @@ input[data-boosted="true"] { accent-color:#eb8c35; }
 #waveCanvas.is-editable { cursor:crosshair; }
 .opna-rhythm-pads { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:18px 0; }
 .opna-rhythm-pads button { padding:16px 8px; min-height:58px; }
-.opna-rhythm-pads button.is-active { background:#148b90; color:#fff; }
 .opna-wave-shapes { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:12px; }
 .opna-wave-shapes span { color:var(--muted); font-size:.72rem; margin-right:7px; }
 .opna-wave-shapes button { font-size:.72rem; min-height:28px; }
@@ -181,7 +180,7 @@ footer p { margin:0; max-width:80ch; } footer div { display:flex; gap:12px; flex
   .opna-output-mixer { grid-template-columns:minmax(0,1fr); }
 }
 @media(max-width:800px) { .opna-code-workspace.has-files { grid-template-columns:minmax(0,1fr); }.opna-code-workspace.has-files.is-code-expanded .opna-expanded-code { grid-column:1; }#opnaFilesTree { max-height:240px; } }
-@media(max-width:600px) { main { padding:12px 8px 20px; }.synth-shell { padding:15px 11px; }.product-icon { width:76px; height:76px; border-radius:17px; }.title-row,.product-identity { gap:10px; }.description { font-size:.72rem; }h1 { font-size:1.65rem; }.masthead nav { gap:8px; }.laboratory-link span { display:none; }.opna-tabs > button { padding:8px 11px; }.monitor-master input { width:85px; }.opna-rhythm-pads { grid-template-columns:repeat(2,minmax(0,1fr)); }.param-control { width:104px; }.keyboard-mount .key { padding:7px 1px; }.keyboard-wheel { flex-basis:42px; }.master-control input { width:110px; } }
+@media(max-width:600px) { main { padding:12px 8px 20px; }.synth-shell { padding:15px 11px; }.opna-tabs > button { padding:8px 11px; }.monitor-master input { width:85px; }.opna-rhythm-pads { grid-template-columns:repeat(2,minmax(0,1fr)); }.param-control { width:104px; }.keyboard-mount .key { padding:7px 1px; }.keyboard-wheel { flex-basis:42px; }.master-control input { width:110px; } }
 
 /* Persistent expanded workspace; metadata precedes both Files and editor. */
 .opna-workspace-switch {display:inline-flex;}
@@ -212,3 +211,50 @@ footer p { margin:0; max-width:80ch; } footer div { display:flex; gap:12px; flex
  .opna-code-workspace.has-files.is-code-expanded > .opna-main {padding-top:13px;}
  .opna-code-workspace.has-files.is-code-expanded .opna-files-heading {min-height:34px;}
 }
+
+#fmOverview { container-type:inline-size; margin-bottom:.6rem; }
+#fmOverview .overview-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:.3rem; }
+@container (min-width:46rem) {
+  #fmOverview .overview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+#fmOverview .overview-card { min-width:0; padding:.35rem; border:1px solid var(--line); border-radius:.35rem; }
+#fmOverview header, #fmOverview .overview-detail { display:flex; align-items:center; flex-wrap:wrap; gap:.15rem .4rem; }
+#fmOverview header, #fmOverview .overview-routing { font-size:.76rem; }
+#fmOverview canvas { flex:1 1 4rem; width:4rem; height:3.5rem; background:#162024; }
+#fmOverview table { width:auto; border-collapse:collapse; font-size:.68rem; }
+#fmOverview :is(td,th) { padding:0 .12rem; text-align:right; }
+#fmOverview td:first-child { background:#162024; }
+#fmOverview td.operator-key-on { --op-ink:#162024; background:var(--op-color); text-decoration:underline; }
+
+:is(.ssg-overview,.rhythm-overview) { margin:.4rem 0; font-size:.8rem; }
+:is(.ssg-overview,.rhythm-overview) table { width:auto; margin:.3rem 0; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+:is(.ssg-overview,.rhythm-overview) :is(th,td) { padding:.08rem .4rem; text-align:right; }
+
+#channelTabs button.channel-active { background:#14665c; color:#fff; }
+#channelTabs button[aria-selected="true"] { box-shadow:inset 0 0 0 2px #8ecadb; }
+
+button[role="tab"].source-active { box-shadow:inset 0 -4px #148b90; }
+
+.synth-heading { padding: 0 0 6px; }
+.synth-heading .title-row { flex-wrap: wrap; align-items: center; gap: 5px 10px; }
+.synth-heading h1 { font-size: clamp(1.25rem, 3vw, 2rem); }
+.workspace-actions { margin-left: auto; }
+.synth-heading .audio-toolbar { margin-top: 5px; gap: 4px 12px; }
+.synth-heading .transport-actions button { min-height: 28px; padding: 3px 9px; font-size: .76rem; }
+
+.opna-operator-scroll { container-type: inline-size; }
+.opna-operator-scroll :is(.operator-header, .operator-row) { min-width: 0; }
+.opna-operator-scroll .param-control:not(.is-boolean) { grid-template-columns: minmax(0,1fr) minmax(2.5ch,1.8fr) minmax(0,1fr); }
+@container (max-width: 680px) {
+  .operator-header { display: none !important; }
+  .operator-row { align-items: start; }
+  .operator-row .param-strip { min-width: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.5rem), 1fr)) !important; }
+  .param-strip .param-control::before { content: attr(data-operator-parameter); grid-column: 1 / -1; text-align: center; font-size: .65rem; font-weight: bold; }
+}
+
+#fmEnvelope [data-envelope-readout] { margin: 0; }
+#channel3Mode { display: inline-flex; }
+#channel3Mode button { padding: 3px 9px; min-height: 28px; box-shadow: none; }
+#fmCommonControls { gap: 4px; margin: 4px 0; }
+#fmCommonControls .param-control { width: clamp(68px, 8vw, 100px); grid-template-columns: 1fr 2fr 1fr; }
+#fmCommonControls .is-boolean { grid-template-columns: 1fr; }

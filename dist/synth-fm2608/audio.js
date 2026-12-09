@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
+import {modulationDepth} from '../synth/synth_modulation.js';
+import {createRhythmCommands} from './rhythm_state.js';
 import {YM2608RuntimeSynth} from '../js/ym2608synth.js?v=ym2608-source-gains-1';
 import {readSamplePCM} from '../js/adpcm_b_sample.js';
 import {encodeFm2608Adpcm} from './adpcm_encoder.js?v=opna-adpcm-lookahead-1';
@@ -32,6 +34,7 @@ function checkVolume(volume) {
  */
 export function installMonitorMutes(chip,{onWrite = () => {},onAfterWrite = () => {},onReset = () => {},filterAdpcmVolume = value => value, fmSsgBackend} = {}) {
   const transport = chip.transport, registers = [new Uint8Array(256),new Uint8Array(256)];
+  const rhythmCommands = createRhythmCommands();
   const fmState = createYm2612RegisterState(chip.clock);
   const muted = {fm:Array(6).fill(false),ssg:Array(3).fill(false),rhythm:Array(6).fill(false),adpcm:[false]};
   const stopped = Array(6).fill(false);
@@ -47,9 +50,44 @@ export function installMonitorMutes(chip,{onWrite = () => {},onAfterWrite = () =
     for (const {port,register} of levelRegisters(channel)) write(port,register,
       muted.fm[channel] || stopped[channel] ? 127 : registers[port][register]);
   }
-  function filter(port,register,value) {
+  function observeRegister(port,register,value) {
     registers[port][register] = value;
     fmState.write(port,register,value);
+  }
+  // Only the physical writes include the wheel. Preset capture and live edits
+  // continue to read the last authored register value, including while held.
+  let modulation = 0;
+  function wheelRegister(port, register, value, wheel = modulation) {
+    if (!wheel) return value;
+    if (port === 0 && register === 0x22) {
+      return modulationDepth(wheel) ? value | 8 : value;
+    }
+    if (register >= 0xb4 && register <= 0xb6) {
+      return (value & 0xf8) | Math.min(7, (value & 7) + modulationDepth(wheel));
+    }
+    return value;
+  }
+  function setModulation(value) {
+    if (!Number.isInteger(value) || value < 0 || value > 127) throw new RangeError('Mod must be 0–127');
+    if (value === modulation) return;
+    const previous = modulation;
+    const changes = [];
+    function collect(port, register) {
+      const authored = registers[port][register];
+      const before = wheelRegister(port, register, authored, previous);
+      const after = wheelRegister(port, register, authored, value);
+      if (before !== after) changes.push({port,register,value:after});
+    }
+    collect(0,0x22);
+    for (let port = 0; port < 2; port++)
+      for (let register = 0xb4; register <= 0xb6; register++) collect(port,register);
+    modulation = value;
+    if (changes.length && batch) batch(changes);
+    else for (const change of changes) write(change.port,change.register,change.value);
+  }
+  function filter(port,register,value) {
+    observeRegister(port,register,value);
+    if (!port && register === 0x10) rhythmCommands.write(value);
     onWrite(port,register,value);
     if (port === 0 && register === 0x27) {
       chip._modeRegister = value;
@@ -64,7 +102,7 @@ export function installMonitorMutes(chip,{onWrite = () => {},onAfterWrite = () =
     if (!fmSsgBackend && port === 0 && register >= 8 && register <= 10 && muted.ssg[register - 8]) return 0;
     if (!fmSsgBackend && port === 0 && register >= 0x18 && register <= 0x1d && muted.rhythm[register - 0x18]) return value & 0x3f;
     if (!fmSsgBackend && port === 1 && register === 11) return filterAdpcmVolume(muted.adpcm[0] ? 0 : value);
-    return value;
+    return wheelRegister(port,register,value);
   }
   transport.write = (port,register,value) => {
     const result = write(port,register,filter(port,register,value));
@@ -75,7 +113,7 @@ export function installMonitorMutes(chip,{onWrite = () => {},onAfterWrite = () =
     for (const item of writes) onAfterWrite(item.port,item.register,item.value);
     return result;
   };
-  transport.reset = () => { onReset(); registers.forEach(values => values.fill(0)); stopped.fill(false); fmState.reset(); return reset?.(); };
+  transport.reset = () => { onReset(); registers.forEach(values => values.fill(0)); stopped.fill(false); rhythmCommands.reset(); fmState.reset(); return reset?.(); };
 
   function setMute(section,channel,value) {
     channelIndex(section,channel);
@@ -97,11 +135,11 @@ export function installMonitorMutes(chip,{onWrite = () => {},onAfterWrite = () =
     fmSsgBackend?.stopFm();
   }
   function getState() { return structuredClone(muted); }
-  return {setMute,getState,stopFm,registers,getFmState:() => fmState.snapshot()};
+  return {setMute,setModulation,getState,stopFm,registers,observeRegister,getRhythmState:() => rhythmCommands.snapshot(registers[0]),getFmState:() => fmState.snapshot()};
 }
 
 /** One OPNA feeds the Code FX insertion point, Stop fade and final Master. */
-export async function createFm2608Audio({volume = .7,onError = () => {},
+export async function createFm2608Audio({volume = .7,onError = () => {},onCodeDrumHit = () => {},onCodeRegisters = () => {},
   createAdpcmRelease = createFm2608AudioOwnedRelease,
   createRuntime = options => new YM2608RuntimeSynth(options),
   createContext = () => new (globalThis.AudioContext ?? globalThis.webkitAudioContext)({latencyHint:'interactive'})} = {}) {
@@ -202,6 +240,7 @@ export async function createFm2608Audio({volume = .7,onError = () => {},
       const value = next.ssg.channels[channel], old = previous?.ssg.channels[channel];
       if (old && same(old,value)) continue;
       const active = Boolean(chip.ssg.registers[8 + channel] & 31);
+      if (value.period !== undefined && old?.period !== value.period) chip.ssg.setTonePeriod(channel,value.period);
       if (!old || old.tone !== value.tone || old.noise !== value.noise) chip.ssg.setMixer(channel,value);
       if (!old || old.volume !== value.volume || old.envelope !== value.envelope) {
         chip.ssg.setVolume(channel,value.volume,value.envelope);
@@ -311,7 +350,7 @@ export async function createFm2608Audio({volume = .7,onError = () => {},
     // Keep the verified generated-Sine cycle encoding. Other generated waves,
     // drawings and imported audio share the same bounded lookahead encoder.
     const encoded = (generatedShape === 'sine' && encodeGeneratedSine(pcm,actualRate))
-      || encodeFm2608Adpcm(pcm,actualRate,MAX_ADPCM_BYTES);
+      || encodeFm2608Adpcm(pcm,actualRate,MAX_ADPCM_BYTES,{repeat:preset.adpcm.repeat});
     await queue;
     if (token !== sampleEpoch) throw cancelled();
     const next = readPreset(preset);
@@ -335,7 +374,7 @@ export async function createFm2608Audio({volume = .7,onError = () => {},
     const ssg = chip.ssg._getState(), ssgRegisters = chip.ssg.registers;
     result.ssg.channels = result.ssg.channels.map((voice,index) => {
       const level = ssg.levels[index];
-      return {tone:!(ssgRegisters[7] & 1 << index),noise:!(ssgRegisters[7] & 8 << index),
+      return {...(voice.period === undefined ? {} : {period:ssgRegisters[2*index] | (ssgRegisters[2*index+1] & 15) << 8}),tone:!(ssgRegisters[7] & 1 << index),noise:!(ssgRegisters[7] & 8 << index),
         volume:level & 16 ? voice.volume : level & 15,envelope:Boolean(level & 16)};
     });
     result.ssg.noisePeriod = ssgRegisters[6] & 31;
@@ -379,6 +418,26 @@ export async function createFm2608Audio({volume = .7,onError = () => {},
     const physicalWrite = chip.transport.write.bind(chip.transport);
     const physicalBatch = chip.transport.writeBatch?.bind(chip.transport);
     const monitorPort = chip._timedOperations && runtime.node?.port;
+    let registerSession = 0, registerObserver = 0;
+    let rhythmSession = 0, rhythmObserver = 0;
+    monitorPort?.addEventListener?.('message', ({data}) => {
+      if (!disposed && registerObserver && data?.type === 'code-registers' && data.id === registerObserver) {
+        const writes = data.writes;
+        for (let i = 0; i < writes.length; i += 3) monitor.observeRegister(writes[i],writes[i+1],writes[i+2]);
+        onCodeRegisters();
+      }
+      if (!disposed && rhythmObserver && data?.type === 'code-rhythm-hit' && data.id === rhythmObserver) onCodeDrumHit(data.mask);
+    });
+    function observeCodeRegisters(enabled) {
+      if (Boolean(registerObserver) === enabled) return;
+      registerObserver = enabled ? ++registerSession : 0;
+      monitorPort?.postMessage({type:'observe-code-registers',id:registerObserver});
+    }
+    function observeCodeRhythm(enabled) {
+      if (Boolean(rhythmObserver) === enabled) return;
+      rhythmObserver = enabled ? ++rhythmSession : 0;
+      monitorPort?.postMessage({type:'observe-code-rhythm',id:rhythmObserver});
+    }
     if (monitorPort?.postMessage) chip._releaseTimedNotes = () => monitorPort.postMessage({type:'release-timed-notes'});
     const fmSsgBackend = monitorPort?.postMessage ? {
       setMute:(section,channel,value) => monitorPort.postMessage({type:'synth-fm-ssg-monitor',action:'mute',section,channel,value}),
@@ -419,12 +478,14 @@ export async function createFm2608Audio({volume = .7,onError = () => {},
     runtime.node?.addEventListener?.('processorerror',() => { report(new Error('OPNA audio processor failed. Enable audio to restart.')); void dispose(); });
     return {context,outputNode,codeInputNode,codeOutputNode:codeFadeNode,codeFadeNode,
       getChip() { assertOpen(); return chip; },getPreset:() => readPreset(preset),applyPreset,setMasterVolume,setOutputGains,setSourceGains,
-      noteOn,noteOff,setPitch,stopAll,loadAudio,setWave,
+      noteOn,noteOff,setPitch,stopAll,loadAudio,setWave,observeCodeRhythm,observeCodeRegisters,
       getRegisterState() { assertOpen(); return monitor.registers.map(registers => Array.from(registers)); },
+      getRhythmState() { assertOpen(); return monitor.getRhythmState(); },
       getFmState() { assertOpen(); return monitor.getFmState(); },
       getChannel3State() { assertOpen(); return channel3.getChannel3State(); },
       capturePreset,
       setMute(section,channel,value) { assertOpen(); return monitor.setMute(section,channel,value); },
+      setModulation(value) { assertOpen(); monitor.setModulation(value); },
       getMuteState:() => monitor.getState(),dispose};
   } catch (error) { await dispose(); throw error; }
 }

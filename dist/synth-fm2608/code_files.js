@@ -1,9 +1,15 @@
 // Compact OPNA Files adapter for the shared Synth Code editor.
+import {createSsgPicker} from '../synth/opn_ssg_picker.js';
+import {SSG_CHANNEL_FORMAT,applySsgChannel,captureSsgChannel,ssgCaptureFile} from '../synth/opn_ssg_capture.js';
+import {fmCaptureFile,renderSavedFmPresets,readPortableFmVoice} from '../synth/opn_fm_capture.js';
+import {SAMPLE_SUFFIX,isSamplePath,readSample,writeSample} from './adpcm_sample_document.js';
+import {readFmPreset,RHYTHM_NAMES} from './preset.js';
+import {fmEditPath,ssgEditPath} from '../synth/synth_fm_edit_target.js';
 import {renderFileTree} from '../playground/playground_file_tree.js';
 import {transferVirtualFiles,isCheckpointPath} from '../js/tetorica_virtual_files/filesystem.js';
 import {normalizeVirtualPath} from '../js/tetorica_virtual_files/path.js';
 import {installSpuFileContextMenu as installFm2608FileContextMenu} from '../synth-spu/file_context_menu.js?v=spu-files-menu-1';
-import {createFm2608CodeProject,createFm2608ProjectStore,readFm2608ProjectSound,isFm2608CodePath,isFm2608TextPath,FM2608_PROJECT_MANIFEST,FM2608_PROJECT_CODE_LENGTH,FM2608_PROJECT_FILE_BYTES} from './code_project.js?v=opna-output-menu-1';
+import {createFm2608CodeProject,createFm2608ProjectStore,readFm2608ProjectSound,FM2608_RHYTHM_VOICE_FORMAT,FM2608_SSG_FORMAT,FM2608_VOICE_FORMAT,isFm2608CodePath,isFm2608TextPath,FM2608_PROJECT_MANIFEST,FM2608_PROJECT_CODE_LENGTH,FM2608_PROJECT_FILE_BYTES} from './code_project.js?v=opna-output-menu-1';
 import {extractFm2608VgmPresets} from './vgm_presets.js';
 
 const inside=(path,directory)=>path===directory||path?.startsWith(directory+'/');
@@ -20,11 +26,11 @@ function soundFileStem(value,extension=/\.opna\.json$/i){
   stem=stem.replace(/[. ]+$/g,'')||'Untitled';
   return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(stem.split('.')[0].trimEnd())?'_'+stem:stem;
 }
-function newSoundPath(project,name,occupiedPaths){
+function newSoundPath(project,name,occupiedPaths,extension='.opna.json'){
   const stem=soundFileStem(name),fold=path=>path.normalize('NFC').toLowerCase();
   const occupied=occupiedPaths??new Set([...project.fs.list().map(file=>file.path),...project.fs.listDirectories()].map(fold));
-  let index=1,path='/presets/'+stem+'.opna.json';
-  while(occupied.has(fold(path)))path=`/presets/${stem} (${++index}).opna.json`;
+  let index=1,path='/presets/'+stem+extension;
+  while(occupied.has(fold(path)))path=`/presets/${stem} (${++index})${extension}`;
   return path;
 }
 const foldedPath=path=>path.normalize('NFC').toLowerCase();
@@ -50,7 +56,7 @@ function copyPath(project,path){
   do{result=`${directory==='/'?'':directory}/${stem}-copy${index===1?'':`-${index}`}${extension}`;index++;}while(occupied(project,result));
   return result;
 }
-export function setupFm2608CodeFiles({project=createFm2608CodeProject(),getSettings=()=>project.settings,applySettings=async()=>{},
+export function setupFm2608CodeFiles({project=createFm2608CodeProject(),getSettings=()=>project.settings,getFmChannel=()=>'auto',applySettings=async()=>{},
   onBeforeWorkspaceReplace=async()=>{},onBeforeSoundApply=async()=>{},onSelectSong=async()=>{},setStatus=()=>{},store=createFm2608ProjectStore(),document:doc=globalThis.document,downloadFile}={}){
   const panel=doc.getElementById('opnaFilesPanel'),toggle=doc.getElementById('opnaFilesToggle'),workspace=doc.getElementById('synthWorkspace');
   const saveSoundAs=doc.getElementById('opnaSaveSoundAs'),presetSelect=doc.getElementById('opnaPresetSelect'),presetCache=new Map();let presetSignature='',appliedPreset=null,presetOptions=new Map();
@@ -103,31 +109,162 @@ export function setupFm2608CodeFiles({project=createFm2608CodeProject(),getSetti
   const say=message=>{if(!disposed){info.textContent=message;setStatus(message);}};
   const report=error=>{if(error?.name!=='AbortError')say(`Files: ${error?.message??error}`);};
   const allowed=path=>{path=normalizeVirtualPath(path);if(path==='/'||path===FM2608_PROJECT_MANIFEST||isCheckpointPath(path))throw Error('That path is reserved.');return path;};
+  const samplePicker = doc.getElementById('adpcmSamplePicker');
+  const fmPicker = doc.getElementById('fmPresetPicker');
+  const ssgPicker = doc.getElementById('ssgPresetPicker');
+  const renderSsgPicker = createSsgPicker(ssgPicker);
+  const rhythmPicker = doc.getElementById('rhythmPresetPicker');
+  let rhythmChannel = 'auto', rhythmEntries = [];
+  function renderRhythmPicker() {
+    if (!rhythmPicker) return;
+    const matches = rhythmEntries.filter(entry => entry.rhythmChannel === rhythmChannel);
+    const prompt = make('option', null, rhythmChannel === 'auto' ? 'Select a drum…' :
+      matches.length ? 'Load settings…' : 'No saved settings');
+    prompt.value = '';
+    prompt.disabled = true;
+    rhythmPicker.replaceChildren(prompt, ...matches.map(({path}) => {
+      const option = make('option', null, path.slice('/presets/'.length));
+      option.value = path;
+      return option;
+    }));
+    rhythmPicker.selectedIndex = 0;
+    rhythmPicker.disabled = busy || !matches.length;
+  }
+  function setRhythmChannel(channel) {
+    if (rhythmChannel === channel) return;
+    rhythmChannel = channel;
+    renderRhythmPicker();
+  }
   function renderPresets(files){
     if(!presetSelect){const paths=new Set(files.map(file=>file.path));for(const path of presetCache.keys())if(!paths.has(path))presetCache.delete(path);return;}
-    const present=new Set(),entries=[];
+    const present=new Set(),entries=[],fmPaths=[];
     for(const file of files) {
-      if(!file.path.startsWith('/presets/'))continue;
+      const inPresets = file.path.startsWith('/presets/');
+      if (file.type === 'binary' && /\.(tfi|vgi)$/i.test(file.path)) fmPaths.push(file.path);
+      if (!inPresets && file.type !== 'text') continue;
+      if(file.type==='binary' && (isSamplePath(file.path)||/\.(tfi|vgi)$/i.test(file.path))) {
+        entries.push({path:file.path,value:file.path,label:file.path});
+        continue;
+      }
       if(file.type!=='text'||!/\.json$/i.test(file.path))continue;
       present.add(file.path);let saved=presetCache.get(file.path);
       if(saved?.kind!=='json'||saved.data!==file.data) {
-        let name=null;try{name=readFm2608ProjectSound(file.data)?.name??null;}catch{}
-        saved={kind:'json',data:file.data,name};presetCache.set(file.path,saved);
+        let name=null, rhythmChannel, ssgChannel, fmVoice=false;
+        try {
+          const value = JSON.parse(file.data);
+          name = readFm2608ProjectSound(value)?.name ?? null;
+          fmVoice = name !== null && (value.format === FM2608_VOICE_FORMAT || value.importedVoice?.section === 'fm');
+          if (value.format === SSG_CHANNEL_FORMAT) ssgChannel = value.channel;
+          else if (value.format === FM2608_SSG_FORMAT || value.importedVoice?.section === 'ssg') ssgChannel = 'all';
+          if (name !== null && value.format === FM2608_RHYTHM_VOICE_FORMAT) rhythmChannel = value.importedVoice.channel;
+        } catch {}
+        saved={kind:'json',data:file.data,name,rhythmChannel,ssgChannel,fmVoice};presetCache.set(file.path,saved);
       }
-      if(saved.name!==null)entries.push({kind:'json',path:file.path,value:file.path,label:`${saved.name} · ${file.path}`});
+      if (saved.fmVoice) fmPaths.push(file.path);
+      if(inPresets && saved.name!==null)entries.push({kind:'json',ssgChannel:saved.ssgChannel,rhythmChannel:saved.rhythmChannel,path:file.path,value:file.path,label:`${saved.name} · ${file.path}`});
     }
     for(const path of presetCache.keys())if(!present.has(path))presetCache.delete(path);
     entries.sort((a,b)=>a.path.localeCompare(b.path));presetOptions=new Map(entries.map(entry=>[entry.value,entry]));
-    const signature=JSON.stringify(entries);
+    fmPaths.sort((a,b) => a.localeCompare(b));
+    const signature=JSON.stringify([entries,fmPaths]);
     if(signature!==presetSignature) {
       presetSignature=signature;const placeholder=make('option',null,entries.length?'Load preset…':'No playable presets');placeholder.value='';placeholder.disabled=true;
       const options=entries.map(entry=>{const option=make('option',null,entry.label);option.value=entry.value;option.title=entry.path;return option;});
       presetSelect.replaceChildren(placeholder,...options);
+      renderSavedFmPresets(fmPicker, fmPaths);
+      renderSsgPicker(entries.filter(entry => entry.ssgChannel !== undefined)
+        .map(entry => ({path:entry.path,channel:entry.ssgChannel})), busy);
+      rhythmEntries = entries.filter(entry => Number.isInteger(entry.rhythmChannel));
+      renderRhythmPicker();
+      if (samplePicker) {
+        const samples = entries.filter(entry => isSamplePath(entry.path));
+        const prompt = make('option', null, samples.length ? 'Load sample…' : 'No saved samples');
+        prompt.value = '';
+        prompt.disabled = true;
+        const choices = samples.map(({path}) => {
+          const option = make('option', null, path.slice('/presets/'.length, -SAMPLE_SUFFIX.length));
+          option.value = path;
+          return option;
+        });
+        samplePicker.replaceChildren(prompt, ...choices);
+        samplePicker.selectedIndex = 0;
+      }
     }
-    const applied=appliedPreset&&entries.find(entry=>entry.path===appliedPreset.path&&presetCache.get(entry.path)?.data===appliedPreset.data);
-    if(applied)appliedPreset.data=presetCache.get(applied.path).data;else appliedPreset=null;
+    const applied=appliedPreset&&entries.find(entry=>entry.path===appliedPreset.path && (appliedPreset.kind==='binary' ? project.fs.getRevision(entry.path)===appliedPreset.revision : presetCache.get(entry.path)?.data===appliedPreset.data));
+    if(appliedPreset && (appliedPreset.kind==='binary' ? project.fs.getRevision(appliedPreset.path)!==appliedPreset.revision : project.fs.get(appliedPreset.path)?.data!==appliedPreset.data))appliedPreset=null;
     presetSelect.value=applied?.value??'';
     presetSelect.disabled=busy||!entries.length;
+    if (fmPicker) fmPicker.disabled = busy || fmPicker.options.length < 2;
+    if (ssgPicker) ssgPicker.disabled = busy || ssgPicker.options.length < 2;
+    if (rhythmPicker) rhythmPicker.disabled = busy || rhythmPicker.options.length < 2;
+    if (samplePicker) samplePicker.disabled = busy || samplePicker.options.length < 2;
+  }
+  async function saveFmChannel(channel,format,voice,lfo,channel3){
+    if(disposed||busy||restoring)return false;
+    const document={format:FM2608_VOICE_FORMAT,version:1,name:'FM CH'+(channel+1),
+      importedVoice:{section:'fm',channel},voice,lfo};
+    if(channel===2)document.channel3=channel3;
+    const entry=fmCaptureFile(channel,format,voice,document,path=>occupied(project,path));
+    return saveCapture(entry);
+  }
+  async function saveAdpcmSample(sound){
+    if(disposed||busy||restoring)return false;
+    const path=newSoundPath(project,sound.name,undefined,SAMPLE_SUFFIX);
+    return saveCapture({path,data:writeSample(sound)});
+  }
+  async function saveRhythmChannel(channel,{volume,left,right}){
+    if(disposed||busy||restoring)return false;
+    const name=RHYTHM_NAMES[channel];
+    const document={format:FM2608_RHYTHM_VOICE_FORMAT,version:1,name,
+      importedVoice:{section:'rhythm',channel},voice:{volume,left,right}};
+    readFm2608ProjectSound(document);
+    return saveCapture({path:newSoundPath(project,name),data:JSON.stringify(document,null,2)+'\n'});
+  }
+  async function saveSsgChannel(channel,state){
+    if(disposed||busy||restoring)return false;
+    return saveCapture(ssgCaptureFile(captureSsgChannel(state,channel),path=>occupied(project,path)));
+  }
+  async function saveCapture(entry){
+    project.importFiles([{...entry,type:typeof entry.data==='string'?'text':'binary'}]);
+    project.select(entry.path);reveal(entry.path);render();
+    const saved=await persistCode();
+    say('Saved '+entry.path+(saved?'':' in Files. Export the Cassette to keep it.'));
+    return entry.path;
+  }
+  function saveFmEdit(sound,channel){
+    if(disposed||busy||restoring)return false;
+    const loaded=appliedPreset?.kind==='json'&&project.fs.get(appliedPreset.path)?.data===appliedPreset.data?JSON.parse(appliedPreset.data):null;
+    const path=fmEditPath(channel,doc.getElementById('protectFmPresets')?.checked??true,
+      loaded&&loaded.format!==FM2608_SSG_FORMAT&&loaded.format!==SSG_CHANNEL_FORMAT&&(!loaded.importedVoice||loaded.importedVoice.section==='fm')?appliedPreset.path:null);
+    const previous=path===appliedPreset?.path?loaded:null;
+    const useChannel3=channel==='auto'||channel===2;
+    let preset;
+    if(previous&&previous.format!==FM2608_VOICE_FORMAT){
+      preset={...previous,lfo:sound.lfo,fm:previous.fm.map((voice,index)=>channel==='auto'||index===channel?sound.fm[index]:voice)};
+    }else{
+      preset={format:FM2608_VOICE_FORMAT,version:1,name:previous?.name??(channel==='auto'?'FM Auto':'FM CH'+(channel+1)),
+        importedVoice:previous?.importedVoice??{section:'fm',channel},voice:sound.fm[channel==='auto'?0:channel],lfo:sound.lfo};
+    }
+    if(useChannel3)preset.channel3=sound.channel3;
+    return writeEditedPreset(path,preset);
+  }
+  function saveSsgEdit(sound){
+    if(disposed||busy||restoring)return false;
+    const loaded=appliedPreset?.kind==='json'&&project.fs.get(appliedPreset.path)?.data===appliedPreset.data?JSON.parse(appliedPreset.data):null;
+    const eligible=loaded?.format===SSG_CHANNEL_FORMAT||loaded?.format===FM2608_SSG_FORMAT||(loaded?.format==='tetorica-fm2608-synth'&&(!loaded.importedVoice||loaded.importedVoice.section==='ssg'));
+    const path=ssgEditPath(doc.getElementById('protectSsgPresets')?.checked??true,eligible?appliedPreset.path:null);
+    const base=eligible&&path===appliedPreset.path?loaded:{format:FM2608_SSG_FORMAT,version:1,name:'Current SSG'};
+    return writeEditedPreset(path,base.format===SSG_CHANNEL_FORMAT?captureSsgChannel(sound.ssg,base.channel):{...base,ssg:sound.ssg});
+  }
+  function writeEditedPreset(path,preset){
+    const data=JSON.stringify(preset,null,2)+'\n';
+    if(project.fs.has(path))project.writeEditorText(path,data);
+    else project.importFiles([{path,type:'text',data}]);
+    editRevision++;
+    appliedPreset={kind:'json',path,data};
+    code?.reloadFile?.(path);
+    render();schedule();
+    return true;
   }
   function render(){
     if(disposed)return;const selectedPath=project.selectedPath??'';if(selected.textContent!==selectedPath)selected.textContent=selectedPath;
@@ -165,19 +302,31 @@ export function setupFm2608CodeFiles({project=createFm2608CodeProject(),getSetti
       project.select(path);render();schedule();return true;
     }
     if(isFm2608CodePath(path)){project.select(path);render();return await openInCurrentMode(path);}
-    let sound=null,soundError=null,selection;
+    let sound=null,soundError=null,selection,singleFmVoice=false,singleRhythmVoice=false;
     if(file.type==='text'&&/\.json$/i.test(path)){
       try{
         const value=JSON.parse(file.data),candidate=readFm2608ProjectSound(value);
-        if(candidate){selection=importedVoiceSelection(value.importedVoice);sound=candidate;}
+        if(candidate){singleRhythmVoice=value.format===FM2608_RHYTHM_VOICE_FORMAT;singleFmVoice=value.format===FM2608_VOICE_FORMAT;selection=value.format===SSG_CHANNEL_FORMAT?{section:'ssg',channel:value.channel}:value.format===FM2608_SSG_FORMAT?{section:'ssg',channel:'auto'}:importedVoiceSelection(value.importedVoice);sound=value.format===SSG_CHANNEL_FORMAT?{...candidate,ssg:applySsgChannel(getSettings().ssg,value,'volume')}:candidate;}
       }catch(error){soundError=error;}
+    }
+    if(file.type==='binary' && isSamplePath(path)){
+      sound=await readSample(file.data);
+      if(disposed||token!==operation)return false;
+      selection={section:'adpcm',channel:0};
+    }
+    if(file.type==='binary' && /\.(tfi|vgi)$/i.test(path)){
+      const voice=readFmPreset(readPortableFmVoice(path,file.data));
+      const current=getSettings();
+      sound={...current,name:basename(path).slice(0,-4).slice(0,120)||'FM',fm:Array(6).fill(voice)};
+      selection={section:'fm',channel:getFmChannel()};
+      singleFmVoice=true;
     }
     if(!openEditor&&!sound)throw soundError??Error('Choose a playable OPNA sound.');
     if(sound){
       setBusy(true);
       try{
         await onBeforeSoundApply();if(disposed||token!==operation)return false;
-        const applied=await applySettings(sound,{isCurrent:()=>!disposed&&token===operation,selection});
+        const applied=await applySettings(sound,{isCurrent:()=>!disposed&&token===operation,selection,singleFmVoice,singleRhythmVoice});
         if(applied===false||disposed||token!==operation)return false;
       }finally{
         if(!disposed){
@@ -189,11 +338,11 @@ export function setupFm2608CodeFiles({project=createFm2608CodeProject(),getSetti
         }
       }
     }
-    if(sound){project.setSettings(getSettings());appliedPreset={kind:'json',path,data:file.data};}
+    if(sound){project.setSettings(getSettings());appliedPreset=file.type==='text'?{kind:'json',path,data:file.data}:{kind:'binary',path,revision:file.revision};}
     if(openEditor)project.select(path);render();schedule();
     if(openEditor&&file.type==='text')await openInCurrentMode(path);
     if(disposed||token!==operation)return false;
-    say(sound?'OPNA sound loaded. Edit its JSON in Code; select it again to apply changes.':soundError?`JSON was not applied; current sound kept. Edit it in Code: ${soundError.message}`:file.type==='text'?'Text edits save to Files from Code; select a OPNA sound JSON again to apply it.':`Binary file · ${file.data.byteLength} bytes. Export it to use it elsewhere.`);return true;
+    say(sound&&isSamplePath(path)?'ADPCM-B sample loaded. Play it on the keyboard.':sound?'OPNA sound loaded. Edit its JSON in Code; select it again to apply changes.':soundError?`JSON was not applied; current sound kept. Edit it in Code: ${soundError.message}`:file.type==='text'?'Text edits save to Files from Code; select a OPNA sound JSON again to apply it.':`Binary file · ${file.data.byteLength} bytes. Export it to use it elsewhere.`);return true;
   }
   async function importFiles(files,{isCurrent=()=>true}={}){
     if(disposed||!isCurrent())return[];
@@ -205,6 +354,7 @@ export function setupFm2608CodeFiles({project=createFm2608CodeProject(),getSetti
       const bytes=new Uint8Array(await file.arrayBuffer());
       if(!current())return[];
       let extracted=null;
+      if(isSamplePath(file.name))await readSample(bytes);
       if(/\.(?:vgm|vgz|s98)$/i.test(file.name)){
         try{
           extracted=await extractFm2608VgmPresets(bytes,{name:basename(file.name),yieldTask:async()=>{
@@ -221,12 +371,12 @@ export function setupFm2608CodeFiles({project=createFm2608CodeProject(),getSetti
     const used=new Set([...candidate.fs.list().map(file=>file.path),...candidate.fs.listDirectories()].map(foldedPath));
     // Reserve ordinary imports before deriving song and preset paths. Their
     // existing replace-on-import behavior remains available to Code files.
-    for(const {file,extracted}of imports)if(!extracted)used.add(foldedPath('/'+basename(file.name)));
+    for(const {file,extracted}of imports)if(!extracted)used.add(foldedPath((isSamplePath(file.name)?'/presets/':'/')+basename(file.name)));
     const entries=[],presetPaths=[],sourcePaths=[],warnings=new Set();
     for(const {file,bytes,extracted}of imports){
       if(!extracted){
         const text=isFm2608TextPath(file.name);
-        entries.push({path:'/'+basename(file.name),type:text?'text':'binary',data:text?decoder.decode(bytes):bytes});
+        entries.push({path:(isSamplePath(file.name)?'/presets/':'/')+basename(file.name),type:text?'text':'binary',data:text?decoder.decode(bytes):bytes});
         continue;
       }
       const extension=file.name.match(/\.(?:vgm|vgz|s98)$/i)[0].toLowerCase();
@@ -476,6 +626,12 @@ export function setupFm2608CodeFiles({project=createFm2608CodeProject(),getSetti
   listen(newCassetteDialog,'cancel',event=>{event.preventDefault();cancelNewCassette();});
   listen(newCassetteExport,'click',()=>void newProject({exportCurrent:true}).catch(report));
   listen(newCassetteCreate,'click',()=>void newProject().catch(report));
+  for (const picker of [samplePicker, rhythmPicker, ssgPicker, fmPicker]) listen(picker, 'change', () => {
+    const path = picker.value;
+    picker.selectedIndex = 0;
+    picker.blur();
+    if (path) return selectFile(path, {openEditor:false}).catch(report);
+  });
   listen(presetSelect,'change',()=>{const choice=presetOptions.get(presetSelect.value);presetSelect.blur();if(choice)return selectFile(choice.path,{openEditor:false}).catch(report);});
   for(const[id,fn]of [['opnaProjectNewButton',askNewCassette],['opnaFileNewButton',()=>ask('new')],['opnaFileRenameButton',()=>ask('rename')],['opnaFileDeleteButton',()=>ask('delete')],['opnaFileImportButton',()=>{setVisible(true);fileInput.value='';fileInput.click();}],['opnaProjectImportButton',()=>{setVisible(true);projectInput.value='';projectInput.click();}],['opnaFileSaveSoundButton',()=>void saveSound().catch(report)],['opnaProjectExportButton',()=>void exportProject().then(bytes=>download(bytes,project.cassetteName+'.cassette.zip','application/zip')).catch(report)],['opnaFileExportButton',()=>{const file=project.fs.get(project.selectedPath);if(file)download(file.data,basename(file.path),file.type==='text'?'text/plain;charset=utf-8':undefined);} ]])listen(buttons.get(id),'click',fn);
   listen(fileInput,'change',()=>{const files=[...fileInput.files];fileInput.value='';void importFiles(files).catch(report);});
@@ -484,7 +640,7 @@ export function setupFm2608CodeFiles({project=createFm2608CodeProject(),getSetti
   listen(win,'pagehide',()=>{void code?.flush?.();void persistCode();});
   const unwatch=project.onDidChange(()=>{render();schedule();});
   const api={project,get workspaceId(){return identity;},setVisible,setCodeControls(value){code=value;render();},
-    rememberCodeState(value){if(!disposed)project.setCodeState(value);},getCodeState:()=>project.getCodeState(),persistCode,selectFile,importFiles,importProject,newProject,exportProject,createFile,move,duplicate,remove,saveSound,askSaveSound,
+    rememberCodeState(value){if(!disposed)project.setCodeState(value);},getCodeState:()=>project.getCodeState(),persistCode,setRhythmChannel,saveFmChannel,saveAdpcmSample,saveRhythmChannel,saveSsgChannel,saveFmEdit,saveSsgEdit,selectFile,importFiles,importProject,newProject,exportProject,createFile,move,duplicate,remove,saveSound,askSaveSound,
     markSoundDirty(){editRevision++;appliedPreset=null;if(presetSelect)presetSelect.value='';if(disposed||busy||restoring)return;project.setSettings(getSettings());schedule();},
     async dispose(){if(disposed||disposing)return;disposing=true;operation++;newCassetteDialog.close();newCassetteDialog.remove();contextMenu.dispose();await code?.flush?.();await persistCode();disposed=true;if(main)main.inert=false;clearTimeout(saveTimer);unwatch();for(const cleanup of listeners)cleanup();await store.close?.();},
   };

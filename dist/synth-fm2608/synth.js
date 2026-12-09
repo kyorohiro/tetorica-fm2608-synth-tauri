@@ -1,15 +1,25 @@
 // SPDX-License-Identifier: BSD-3-Clause
+import {createDrumActivity,paintChannelActivity,ssgVoiceActive} from '../synth/opn_channel_activity.js';
+import {mountFmCaptureFormat} from '../synth/opn_fm_capture.js';
+import {mountPresetProtection} from '../synth/synth_fm_edit_target.js';
+import {mountOverviewSetting} from '../synth/synth_overview_setting.js';
 import {createDefaultPreset, readPreset, readFmPreset, FM_PRESETS, RHYTHM_NAMES, waveShape, decodeAdpcm, decodeBase64} from './preset.js?v=opna-sine-release-2';
 import {createFm2608Audio} from './audio.js?v=fm2608-source-mixer-1';
 import {setupFm2608CodeHost} from './code_host.js?v=opna-workspace-1';
 import {setupSynthExpandedTabs} from '../synth/synth_expanded_tabs.js?v=huc-code-workspace-1';
+import {captureFm2608SongPreset} from './song_state.js';
 import {setupFm2608SongControls} from './song_controls.js?v=fm2608-source-mixer-1';
 import {createParamControl, buildHeader, buildOperatorControls} from '../synth/synth_controls.js';
+import {mountSsgOverview} from '../synth/synth_ssg_overview.js';
+import {readSsgRegisters} from '../synth/synth_ssg_registers.js';
+import {createChannelOverview} from '../synth/synth_channel_overview.js';
 import {createOperatorEnvelopeView} from '../synth/synth_operator_envelope.js';
 import {createSynthOutputVisualizer} from '../synth/synth_output_visualizer.js';
 import {buildKeyboard, createFretboardLayout, createFretboardState, midiToNoteName} from '../synth/synth_keyboard.js';
-import {parseTfi, createTfiFromPreset} from '../js/tfi.js';
-import {parseVgi, createVgiFromPreset} from '../js/vgi.js';
+import {createOpnFmBank} from '../synth/opn_fm_bank.js';
+import {readFm2608BankVoices} from './code_project.js';
+import {parseTfi} from '../js/tfi.js';
+import {parseVgi} from '../js/vgi.js';
 import {noteToHz,opnPitchFromHz} from '../js/soundchip_pitch.js';
 
 const byId = id => document.getElementById(id);
@@ -45,9 +55,16 @@ let host = null, expandedTabs = null, songs = null, octave = 0, layout, pitch = 
 let generation = 0, editQueue = Promise.resolve(), disposed = false, lastLive = 0;
 let sampleData = '', sampleRange = '', referenceSampleKey = '', decodedSample = new Float32Array(), referenceSamples = new Float32Array();
 let waveDraft = null, wavePointer = null, previousWavePoint = null;
+let modulation = 0, displayedModulation = null;
 let analyser = null, envelope = [], monitorFrame = null, sampleBusy = false;
 let switchingAudioOutput = false, desktopOutputHandler = null;
 const monitorSamples = new Float32Array(2048);
+
+const rhythmActivity = createDrumActivity({
+  enabled:() => byId('highlightChannels').checked,
+  buttons:channel => [byId('tab-rhythm'), byId('rhythmPads').children[channel], section === 'rhythm' && byId('channelTabs').querySelector('[data-channel="' + channel + '"]')],
+  color:'#148b90', counter:'startCount',
+});
 
 function status(message, error = false) {
   byId('audioStatus').textContent = message;
@@ -60,7 +77,7 @@ function run(task) {
   Promise.resolve().then(task).catch(report);
 }
 function currentChannel() {
-  return section === 'mixer' || selection[section] === 'auto' ? 0 : selection[section];
+  return !Object.hasOwn(sections, section) || selection[section] === 'auto' ? 0 : selection[section];
 }
 function channelCount(kind) {
   return kind === 'fm' && songs?.isViewing() && songs.getState().sourceChip === 'ym2203' ? 3 : sections[kind];
@@ -73,7 +90,7 @@ function chip() {
   return audio.getChip();
 }
 function live() {
-  return Boolean(songs?.snapshot() || chip() && byId('liveUpdate').checked && section !== 'mixer' && selection[section] !== 'auto');
+  return Boolean(songs?.snapshot() || chip() && byId('liveUpdate').checked && Object.hasOwn(sections, section) && selection[section] !== 'auto');
 }
 function fmSnapshot(channel) {
   const voice = songs?.snapshot()?.fm.channels[channel] ?? audio?.getFmState().channels[channel];
@@ -86,11 +103,11 @@ function fmSnapshot(channel) {
 }
 function ssgSnapshot(channel) {
   const reference = songs?.snapshot()?.ssg.channels[channel];
-  if (reference) return {tone:reference.tone,noise:reference.noise,volume:reference.volume,envelope:reference.envelope};
+  if (reference) return {period:reference.period,tone:reference.tone,noise:reference.noise,volume:reference.volume,envelope:reference.envelope};
   const ssg = chip()?.ssg;
   if (!ssg) return settings.ssg.channels[channel];
   const registers = ssg.registers, level = ssg._getState().levels[channel];
-  return {tone:!(registers[7] & (1 << channel)),noise:!(registers[7] & (8 << channel)),
+  return {...(settings.ssg.channels[channel].period === undefined ? {} : {period:registers[channel*2] | (registers[channel*2+1] & 15) << 8}),tone:!(registers[7] & (1 << channel)),noise:!(registers[7] & (8 << channel)),
     volume:level & 16 ? settings.ssg.channels[channel].volume : level & 15,envelope:Boolean(level & 16)};
 }
 function displayedFm() {
@@ -137,7 +154,7 @@ function lfoSnapshot() {
 function editChannel3(mutator) {
   const next = structuredClone(channel3Snapshot());
   mutator(next);
-  return edit(value => { value.channel3 = next; },raw => {
+  return editFmSound(value => { value.channel3 = next; },raw => {
     const running = raw.getChannel3State().running;
     raw.setChannel3Mode(next.mode,{timerA:next.timerA,running:next.mode === 'csm' && running});
     for (const [operator,frequency] of next.frequencies.entries()) {
@@ -257,7 +274,7 @@ function setReferenceKey(value) {
   for (const note of held.values()) if (note.source === 'song' && note.kind === 'adpcm') referenceNoteOn(note,{retuneOnly:true});
 }
 
-async function applySettings(value, {isCurrent = () => true,selection:importedSelection} = {}) {
+async function applySettings(value, {isCurrent = () => true,selection:importedSelection, singleFmVoice = false, singleRhythmVoice = false} = {}) {
   let next = readPreset(value);
   await editQueue;
   if (!isCurrent()) return false;
@@ -269,7 +286,12 @@ async function applySettings(value, {isCurrent = () => true,selection:importedSe
     const merged = readPreset(settings);
     const groups = {fm:['fm','lfo','channel3'],ssg:['ssg'],rhythm:['rhythm'],adpcm:['adpcm']};
     for (const key of groups[kind]) merged[key] = next[key];
+    if (singleFmVoice && channel !== 'auto') {
+      merged.fm = settings.fm.map((voice,index) => index === channel ? next.fm[index] : voice);
+      if (channel !== 2) merged.channel3 = settings.channel3;
+    }
     if (kind === 'rhythm' && channel !== 'auto') {
+      if (singleRhythmVoice) merged.rhythm.volume = settings.rhythm.volume;
       merged.rhythm.voices = settings.rhythm.voices.map((voice,index) =>
         index === channel ? next.rhythm.voices[index] : structuredClone(voice));
     }
@@ -290,7 +312,14 @@ async function applySettings(value, {isCurrent = () => true,selection:importedSe
   renderSample();
   return true;
 }
-async function edit(mutator, forceWrite) {
+function editFmSound(mutator, forceWrite) {
+  const channel = selection.fm;
+  return edit(mutator, forceWrite, sound => host?.files.saveFmEdit(sound,channel));
+}
+function editSsgSound(mutator, forceWrite) {
+  return edit(mutator, forceWrite, sound => host?.files.saveSsgEdit(sound));
+}
+async function edit(mutator, forceWrite, saveEdit) {
   if (songs?.isViewing()) {
     if (!await songs.ensureEditable() || !songs.isViewing()) throw new DOMException('Song edit cancelled','AbortError');
     const before = referenceSettings(), next = structuredClone(before);
@@ -298,13 +327,16 @@ async function edit(mutator, forceWrite) {
     const accepted = readPreset(next);
     applyReferenceSettings(before,accepted);
     songs.applyDisplayEdit(before,accepted);
+    if (saveEdit && songs.getState().playback === 'paused') saveEdit(accepted);
     updateControls();
     return Promise.resolve(accepted);
   }
   const next = structuredClone(settings);
   mutator(next);
   settings = readPreset(next);
-  if (!chip()) {
+  if (saveEdit) {
+    try { saveEdit(settings); } catch (error) { report(error); }
+  } else if (!chip()) {
     try { host?.markSoundDirty(); } catch (error) { report(error); }
   }
   updateControls();
@@ -313,14 +345,14 @@ async function edit(mutator, forceWrite) {
     if (!audio) return;
     await audio.applyPreset(accepted);
     forceWrite?.(audio.getChip());
-    try { host?.markSoundDirty(); } catch (error) { report(error); }
+    if (!saveEdit) { try { host?.markSoundDirty(); } catch (error) { report(error); } }
   });
   editQueue = task.catch(report);
   return task;
 }
 function editFm(key, value) {
   const channels = targets('fm');
-  edit(next => {
+  editFmSound(next => {
     for (const channel of channels) {
       if (live()) next.fm[channel] = fmSnapshot(channel);
       if (key === 'left' || key === 'right') next.fm[channel].pan[key] = value;
@@ -337,7 +369,7 @@ function editFm(key, value) {
 }
 function editOperator(operator, patch) {
   const channels = targets('fm');
-  edit(next => {
+  editFmSound(next => {
     for (const channel of channels) {
       if (live()) next.fm[channel] = fmSnapshot(channel);
       Object.assign(next.fm[channel].operators[operator],patch);
@@ -375,13 +407,13 @@ function buildControls() {
       editFm('keyMask',enabled ? mask | bit : mask & ~bit);
     },
     onChange:(operator,key,value) => editOperator(operator - 1,{[key]:value})});
-  addControl('lfoControls','lfo.enabled','Enable',1,false,value => {
+  addControl('fmCommonControls','lfo.enabled','LFO',1,false,value => {
     const current = lfoSnapshot();
-    edit(next => { next.lfo = {...current,enabled:value}; },raw => raw.setLfo(value,current.frequency)).catch(report);
+    editFmSound(next => { next.lfo = {...current,enabled:value}; },raw => raw.setLfo(value,current.frequency)).catch(report);
   },true);
-  addControl('lfoControls','lfo.frequency','Rate · 0–7',7,0,value => {
+  addControl('fmCommonControls','lfo.frequency','LFOF',7,0,value => {
     const current = lfoSnapshot();
-    edit(next => { next.lfo = {...current,frequency:value}; },raw => raw.setLfo(current.enabled,value)).catch(report);
+    editFmSound(next => { next.lfo = {...current,frequency:value}; },raw => raw.setLfo(current.enabled,value)).catch(report);
   });
   addControl('channel3Timer','channel3.timerA','Timer A · 0–1023',1023,512,value => {
     editChannel3(next => { next.timerA = value; }).catch(report);
@@ -406,7 +438,7 @@ function buildControls() {
   ]) {
     addControl('ssgControls','ssg.' + key,label,max,0,value => {
       const channels = targets('ssg');
-      edit(next => {
+      editSsgSound(next => {
         for (const channel of channels) {
           if (live()) next.ssg.channels[channel] = ssgSnapshot(channel);
           next.ssg.channels[channel][key] = value;
@@ -425,16 +457,16 @@ function buildControls() {
     },booleanMode);
   }
   addControl('noiseControls','ssg.noisePeriod','Period · 0–31',31,16,value => {
-    edit(next => { next.ssg.noisePeriod = value; },raw => raw.ssg.write(6,value)).catch(report);
+    editSsgSound(next => { next.ssg.noisePeriod = value; },raw => raw.ssg.write(6,value)).catch(report);
   });
   addControl('ssgEnvelopeControls','ssg.envelopePeriod','Period · 0–65535',65535,512,value => {
-    edit(next => { next.ssg.envelopePeriod = value; },raw => {
+    editSsgSound(next => { next.ssg.envelopePeriod = value; },raw => {
       raw.ssg.write(11,value & 255);
       raw.ssg.write(12,value >> 8);
     }).catch(report);
   });
   addControl('ssgEnvelopeControls','ssg.envelopeShape','Shape · 0–15',15,10,value => {
-    edit(next => { next.ssg.envelopeShape = value; },raw => raw.ssg.write(13,value)).catch(report);
+    editSsgSound(next => { next.ssg.envelopeShape = value; },raw => raw.ssg.write(13,value)).catch(report);
     drawSsgEnvelope();
   });
   const restart = document.createElement('button');
@@ -461,8 +493,7 @@ function buildControls() {
       if (songs?.isViewing() && !await songs.ensureEditable()) return;
       const raw = songs?.isViewing() ? songs.getChip() : engine.getChip();
       raw?.rhythm.keyOn(index);
-      pad.classList.add('is-active');
-      setTimeout(() => pad.classList.remove('is-active'),150);
+      if (raw && (songs?.isViewing() || !host?.isRunning())) rhythmActivity.hit(index);
     }));
     byId('rhythmPads').append(pad);
   }
@@ -528,14 +559,99 @@ function buildControls() {
   }
 }
 
+const overview = byId('fmOverview');
+const overviewToggle = byId('showFmOverview');
+const drawOverview = createChannelOverview(overview, algorithmDescriptions);
+let codeOverviewFrame = 0;
+function refreshCodeOverview() {
+  if (codeOverviewFrame) return;
+  codeOverviewFrame = requestAnimationFrame(() => {
+    codeOverviewFrame = 0;
+    if (!host?.isRunning()) return;
+    updateFmOverview();
+    updateSsgOverview();
+    if (byId('highlightChannels').checked) updateChannelActivity();
+  });
+}
+function updateFmOverview() {
+  if (overview.hidden || overview.closest('[hidden]')) return;
+  const observed = songs?.snapshot()?.fm ?? (chip() ? audio.getFmState() : null);
+  const channel3 = settings.channel3;
+  const channels = observed ? observed.channels.map(voice => ({
+    ...voice, writtenKeyMask: voice.keyMask,
+    operatorPitches: voice.specialMode ? voice.specialFrequencies : null,
+  })) : settings.fm.map((preset, index) => ({
+    gate: false, writtenKeyMask: 0, block: '—', fnum: '—',
+    operatorPitches: index === 2 && channel3.mode !== 'normal' ? channel3.frequencies : null,
+    preset: {...preset, operators: [null, ...preset.operators]},
+  }));
+  drawOverview(channelCount('fm') === 3 ? 'ym2203' : 'ym2612', {channels, csmEnabled: observed?.csmEnabled ?? (channel3.mode === 'csm')});
+}
+function syncOverviewVisibility() {
+  const available = section === 'fm';
+  byId('saveAdpcmSample').hidden = section !== 'adpcm';
+  byId('saveRhythmChannel').hidden = section !== 'rhythm';
+  byId('saveRhythmChannel').disabled = selection.rhythm === 'auto';
+  byId('saveSsgChannel').hidden = section !== 'ssg';
+  byId('saveSsgChannel').disabled = selection.ssg === 'auto';
+  byId('saveFmChannel').hidden = !available;
+  byId('saveFmChannel').disabled = !available || selection.fm === 'auto';
+  byId('fmOverviewLabel').hidden = !available;
+  byId('ssgOverviewLabel').hidden = section !== 'ssg';
+  byId('ssgOverview').hidden = section !== 'ssg' || !byId('showSsgOverview').checked;
+  overview.hidden = !available || !overviewToggle.checked;
+  updateFmOverview();
+}
+
+const updateSsgOverview = mountSsgOverview(byId('ssgOverview'), byId('showSsgOverview'), () => {
+  const song = songs?.snapshot();
+  if (song) return song.ssg;
+  if (chip()) return readSsgRegisters(audio.getRegisterState()[0]);
+  return settings.ssg;
+});
+
+const rhythmOverview = byId('rhythmOverview');
+const rhythmOverviewLevel = byId('rhythmOverviewLevel');
+const rhythmRows = RHYTHM_NAMES.map(name => {
+  const row = rhythmOverview.querySelector('tbody').insertRow();
+  const header = document.createElement('th');
+  header.scope = 'row';
+  header.textContent = name;
+  row.append(header);
+  return {row, cells:[row.insertCell(),row.insertCell(),row.insertCell()]};
+});
+let lastRhythmCounts, lastRhythmSource;
+function updateRhythmOverview() {
+  if (rhythmOverview.closest('[hidden]')) { lastRhythmCounts = null; return; }
+  const song = songs?.snapshot();
+  const source = song ? byId('songSelect').value : 'synth';
+  const state = song?.rhythm ?? (chip() ? audio.getRhythmState() : settings.rhythm);
+  state.voices.forEach((voice,i) => {
+    const {row,cells} = rhythmRows[i];
+    const pan = voice.left ? (voice.right ? 'L+R' : 'L') : (voice.right ? 'R' : '—');
+    [voice.lastCommand ?? '—', String(voice.volume), pan].forEach((value,j) => {
+      if (cells[j].textContent !== value) cells[j].textContent = value;
+    });
+    if (source === lastRhythmSource && lastRhythmCounts && voice.startCount > lastRhythmCounts[i]) {
+      for (const animation of row.getAnimations()) animation.cancel();
+      row.animate([{backgroundColor:'#ffd586'},{backgroundColor:'transparent'}],220);
+    }
+  });
+  lastRhythmSource = source;
+  lastRhythmCounts = state.voices.map(voice => voice.startCount ?? 0);
+  if (rhythmOverviewLevel.value !== String(state.volume)) rhythmOverviewLevel.value = String(state.volume);
+}
 const envelopeView = createOperatorEnvelopeView({
-  root:byId('fmEnvelope'),
+  root:byId('fmEnvelope'),isOpen:() => true,
   getOperators:() => Object.fromEntries(displayedFm().operators.map((value,index) => [index + 1,value])),
   getSelectionKey:() => selection.fm,
+  getOutputEnvelope:() => ({history:envelope,baseScale:0.25,heldVoicePeak:0,silenceFloor:0.001}),
   onEdit:(operator,patch) => editOperator(operator - 1,patch),
 });
 
 function updateControls() {
+  updateRhythmOverview();
+  updateSsgOverview();
   const fm = displayedFm();
   const routing = 'ALGO ' + fm.algorithm + ' ' + algorithmDescriptions[fm.algorithm] +
     (fm.feedback ? ' · OP1 feedback ' + fm.feedback : ' · FB off');
@@ -575,7 +691,9 @@ function updateControls() {
   }
   const channel3 = channel3Snapshot();
   if (channel3) {
-    byId('channel3Mode').value = channel3.mode;
+    for (const button of byId('channel3Mode').children) button.setAttribute('aria-pressed',String(button.dataset.mode === channel3.mode));
+    byId('channel3Timer').hidden = channel3.mode !== 'csm';
+    byId('channel3Frequencies').hidden = channel3.mode === 'normal';
     setControl('channel3.timerA',channel3.timerA);
     for (const [operator,frequency] of channel3.frequencies.entries()) {
       for (const key of ['block','fnum']) setControl('channel3.' + operator + '.' + key,frequency[key]);
@@ -592,6 +710,7 @@ function updateControls() {
       }
     }
   }
+  byId('channel3Controls').hidden = !channel3 || selection.fm !== 2;
   byId('drawWave').disabled = Boolean(reference);
   byId('songReferenceKeyLabel').hidden = section !== 'adpcm';
   if (section === 'ssg') drawSsgEnvelope();
@@ -599,12 +718,21 @@ function updateControls() {
   updateReadout();
 }
 function updateReadout() {
-  if (section === 'mixer') {
-    byId('channelReadout').textContent = 'Shared Keyboard / Code output';
+  const song = songs?.getState(), viewingSong = songs?.isViewing();
+  const canModulateSong = song?.paused && song.manualReady && !song.compatibility && selection.fm !== 'auto';
+  renderModulation(viewingSong ? song.pausedModulation : modulation);
+  for (const id of ['monitorMod','keyboardMod']) {
+    const wheel = byId(id);
+    wheel.labels[0].hidden = section !== 'fm';
+    wheel.disabled = Boolean(host?.isRunning() || (viewingSong ? !canModulateSong : song?.playing));
+  }
+  if (!Object.hasOwn(sections, section)) {
+    byId('channelReadout').textContent = section === 'mixer' ? 'Shared Keyboard / Code output' : '';
     return;
   }
   const target = selection[section] === 'auto' ? 'Auto · ' + channelCount(section) + ' hardware channels' : 'CH' + (selection[section] + 1);
-  const rate = section === 'adpcm' && chip() ? ' · Playback ' + Math.round(adpcmPlaybackRate()).toLocaleString() + ' Hz' : '';
+  const showRate = !songs?.isViewing() || byId('adpcmStatusDetails').checked;
+  const rate = section === 'adpcm' && showRate && chip() ? ' · Playback ' + Math.round(adpcmPlaybackRate()).toLocaleString() + ' Hz' : '';
   const source = songs?.isViewing() ? ' · ' + (songs.getState().playback === 'paused' ? 'Paused song' : byId('liveUpdate').checked ? 'Live from song' : 'Frozen song') : live() && host?.isRunning() ? ' · Live from Code' : '';
   byId('channelReadout').textContent = sectionNames[section] + ' · ' + target + source + rate;
   byId('keyboardHint').textContent = section === 'rhythm' ?
@@ -622,10 +750,12 @@ function updateRhythmPadLabels() {
   }
 }
 function renderChannelTabs() {
+  syncOverviewVisibility();
   const root = byId('channelTabs');
   root.replaceChildren();
-  byId('channelBar').hidden = section === 'mixer';
-  if (section === 'mixer') return;
+  byId('channelReadout').hidden = section === 'setting';
+  byId('channelBar').hidden = !Object.hasOwn(sections, section);
+  if (!Object.hasOwn(sections, section)) return;
   const count = channelCount(section);
   if (selection[section] !== 'auto' && selection[section] >= count) selection[section] = 0;
   const choices = count > 1 ? ['auto',...Array.from({length:count},(_,index) => index)] : [0];
@@ -640,31 +770,37 @@ function renderChannelTabs() {
     button.disabled = section === 'fm' && value === 'auto' && channel3Snapshot()?.mode !== 'normal';
     button.addEventListener('click',() => {
       releaseKeyboard();
+      if (section === 'fm' && value !== selection.fm) clearPausedModulation();
       selection[section] = value;
       renderChannelTabs();
       updateControls();
     });
     root.append(button);
   }
-  if (section === 'rhythm') updateRhythmPadLabels();
+  updateChannelActivity();
+  if (section === 'rhythm') {
+    host?.files.setRhythmChannel(selection.rhythm);
+    updateRhythmPadLabels();
+  }
 }
 function selectSection(value,{releaseNotes = true} = {}) {
   if (releaseNotes) releaseKeyboard();
+  if (section === 'fm' && value !== section) clearPausedModulation();
   section = value;
-  if(value!=='mixer')lastSoundSection=value;
+  if(Object.hasOwn(sections,value))lastSoundSection=value;
   for (const button of byId('chipTabs').querySelectorAll('[data-section]')) {
     const selected = button.dataset.section === section;
     button.setAttribute('aria-selected',String(selected));
     button.tabIndex = selected ? 0 : -1;
     byId('panel-' + button.dataset.section).hidden = !selected;
   }
-  envelopeView.setVisible?.(section === 'fm');
+  expandedTabs?.showChip(byId('tab-'+value));
+  syncMonitorMode();
   renderChannelTabs();
   updateControls();
   if (section === 'ssg') drawSsgEnvelope();
   if (section === 'adpcm') renderSample();
   songs?.refresh();
-  expandedTabs?.showChip(byId('tab-'+value));
 }
 function installTabKeys(root) {
   root.addEventListener('keydown',event => {
@@ -697,7 +833,7 @@ async function ensureAudio({prepareOutput = true} = {}) {
   const token = generation;
   byId('startAudio').disabled = true;
   status('Preparing OPNA…');
-  const pending = createFm2608Audio({volume:master,onError:error => {
+  const pending = createFm2608Audio({volume:master,onCodeRegisters:refreshCodeOverview,onCodeDrumHit:mask => rhythmActivity.hitMask(mask),onError:error => {
     report(error);
     byId('startAudio').textContent = 'Enable audio';
   }}).then(async engine => {
@@ -710,6 +846,7 @@ async function ensureAudio({prepareOutput = true} = {}) {
       await engine.dispose();
       throw new DOMException('Audio preparation stopped','AbortError');
     }
+    engine.setModulation(modulation);
     audio = engine;
     updateOutputMixer();
     for (const [kind,values] of Object.entries(mute)) values.forEach((muted,index) => engine.setMute(kind,index,muted));
@@ -741,7 +878,7 @@ function allocateChannel(kind,midi) {
   return channel;
 }
 async function press(id,midi) {
-  if (switchingAudioOutput || section === 'mixer' || pendingNotes.has(id)) return;
+  if (switchingAudioOutput || !Object.hasOwn(sections, section) || pendingNotes.has(id)) return;
   const request = {kind:section,midi,token:generation,source:songs?.isViewing() ? 'song' : 'synth'};
   pendingNotes.set(id,request);
   try {
@@ -760,6 +897,7 @@ async function press(id,midi) {
     held.set(id,{...request,channel,lane,referenceRate:previousNote?.referenceRate});
     if (request.source === 'song') referenceNoteOn(held.get(id));
     else await engine.noteOn(request.kind,channel,midi);
+    if (request.kind === 'rhythm' && (request.source === 'song' || !host?.isRunning())) rhythmActivity.hit(channel);
     if (pendingNotes.get(id) !== request || request.token !== generation) {
       if (owners.get(lane) === id) {
         if (request.source === 'song') referenceNoteOff(held.get(id)); else engine.noteOff(request.kind,channel);
@@ -857,7 +995,33 @@ function referenceNoteOff(note) {
     if (note.referenceRate > 0) raw.adpcm.setPlaybackRate(note.referenceRate);
   }
 }
+function updateChannelActivity() {
+  let fm = 0, ssg = 0, adpcm = false;
+  if (byId('highlightChannels').checked) {
+    const song = songs?.playingSnapshot();
+    if (song) {
+      song.fm.channels.forEach((voice,i) => { if (voice.enabled && voice.gate) fm |= 1 << i; });
+      song.ssg.channels.forEach((voice,i) => { if (ssgVoiceActive(voice)) ssg |= 1 << i; });
+      adpcm = song.adpcm.playing;
+    } else if (host?.isRunning() && chip()) {
+      audio.getFmState().channels.forEach((voice,i) => { if (voice.gate) fm |= 1 << i; });
+      const r = audio.getRegisterState()[0];
+      for (let i=0;i<3;i++) if ((r[8+i] & 31) && (r[7] & (9<<i)) !== (9<<i)) ssg |= 1 << i;
+      adpcm = (chip().adpcm.registers[0] & 129) === 128;
+    }
+    for (const note of held.values()) {
+      if (note.kind === 'fm') fm |= 1 << note.channel;
+      if (note.kind === 'ssg') ssg |= 1 << note.channel;
+      if (note.kind === 'adpcm') adpcm = true;
+    }
+  }
+  byId('tab-fm').classList.toggle('source-active',Boolean(fm));
+  byId('tab-ssg').classList.toggle('source-active',Boolean(ssg));
+  byId('tab-adpcm').classList.toggle('source-active',adpcm);
+  if (section === 'fm' || section === 'ssg') paintChannelActivity(byId('channelTabs'),section === 'fm' ? fm : ssg);
+}
 function paintKeys() {
+  updateChannelActivity();
   const active = new Set([...held.values()].map(note => note.midi));
   for (const button of byId('keyboard').querySelectorAll('[data-key]')) {
     const entry = layout.entries.find(value => value.key === button.dataset.key);
@@ -875,6 +1039,29 @@ function renderKeyboard() {
 }
 function editableTarget(target) {
   return Boolean(target?.closest('textarea,input:not([type="range"]):not([type="checkbox"]):not([type="button"]):not([type="file"]),[contenteditable="true"],.monaco-editor'));
+}
+function clearPausedModulation() {
+  if (songs?.isViewing() && selection.fm !== 'auto') songs.player.setPausedFmModulation(selection.fm,0);
+}
+function renderModulation(value) {
+  if (value === displayedModulation) return;
+  displayedModulation = value;
+  const readout = Math.round(value * 100 / 127) + '%';
+  for (const id of ['monitorMod','keyboardMod']) {
+    byId(id).value = String(value);
+    byId(id).setAttribute('aria-valuetext', readout);
+    byId(id + 'Value').textContent = readout;
+  }
+}
+function updateModulation(value) {
+  if (songs?.isViewing() && value) {
+    if (selection.fm === 'auto' || !songs.player.setPausedFmModulation(selection.fm,value)) return;
+  } else {
+    if (!value) clearPausedModulation();
+    modulation = value;
+    audio?.setModulation(value);
+  }
+  renderModulation(value);
 }
 function updatePitch(value) {
   pitch = value;
@@ -925,7 +1112,7 @@ function refreshDecodedSample() {
     const key = [reference.memoryRevision,reference.start,reference.end,reference.available].join('/');
     if (key !== referenceSampleKey) {
       referenceSampleKey = key;
-      referenceSamples = reference.available && reference.bytes instanceof Uint8Array ? decodeAdpcm(reference.bytes) : new Float32Array();
+      referenceSamples = reference.available && reference.bytes instanceof Uint8Array ? decodeAdpcm(reference.bytes,{opnaPlayback:true}) : new Float32Array();
     }
     return referenceSamples;
   }
@@ -934,7 +1121,7 @@ function refreshDecodedSample() {
     sampleData = settings.adpcm.data;
     sampleRange = range;
     const bytes = decodeBase64(sampleData);
-    decodedSample = decodeAdpcm(bytes.subarray(settings.adpcm.start - settings.adpcm.address,settings.adpcm.end - settings.adpcm.address));
+    decodedSample = decodeAdpcm(bytes.subarray(settings.adpcm.start - settings.adpcm.address,settings.adpcm.end - settings.adpcm.address),{opnaPlayback:true});
   }
   return waveDraft ?? decodedSample;
 }
@@ -963,8 +1150,15 @@ function renderSample() {
   }
   context.stroke();
   const reference = songs?.snapshot()?.adpcm, current = reference ?? settings.adpcm;
-  const bytes = reference ? reference.end - reference.start : decodeBase64(settings.adpcm.data).length;
-  byId('sampleInfo').textContent = samples.length.toLocaleString() + ' decoded frames · ' + bytes.toLocaleString() +
+  const compact = reference && !byId('adpcmStatusDetails').checked;
+  const info = byId('sampleInfo');
+  info.hidden = Boolean(compact && reference.available);
+  if (compact) {
+    info.textContent = reference.available ? '' : reference.error || 'No uploaded sample in this range.';
+    return;
+  }
+  const bytes = current.end - current.start;
+  info.textContent = samples.length.toLocaleString() + ' decoded frames · ' + bytes.toLocaleString() +
     ' ADPCM bytes · ' + (current.sampleRate > 0 ? (samples.length / current.sampleRate).toFixed(3) : '0.000') + ' s · Root ' +
     midiToNoteName(reference ? Number(byId('songReferenceKey').value) : current.rootNote) + ' · aligned range ' + current.start + '–' + current.end +
     ' · first-pass decode' +
@@ -1037,10 +1231,12 @@ function download(name,data,type) {
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url),1000);
 }
-function exportFm(format) {
-  const voice = section === 'fm' ? displayedFm() : settings.fm[0];
-  const preset = {...voice,operators:Object.fromEntries(voice.operators.map((value,index) => [index + 1,value]))};
-  download(settings.name + '.' + format,format === 'tfi' ? createTfiFromPreset(preset) : createVgiFromPreset(preset),'application/octet-stream');
+async function exportFmBank() {
+  await host.ready;
+  await host.controls.flush({persist:false});
+  const bank = createOpnFmBank(host.project.fs, readFm2608BankVoices, /\.json$/i);
+  download('tetorica-fm2608-instruments.zip', bank.bytes, 'application/zip');
+  status('Exported ' + bank.count + ' FM instruments as TFI and VGI.');
 }
 function exportWave() {
   const samples = refreshDecodedSample(), data = new ArrayBuffer(44 + samples.length * 2), view = new DataView(data);
@@ -1059,7 +1255,7 @@ async function importSound(file) {
   if (/\.tfi$|\.vgi$/i.test(file.name)) {
     const parsed = /\.tfi$/i.test(file.name) ? parseTfi(bytes) : parseVgi(bytes);
     const fm = readFmPreset({...parsed,operators:parsed.operators.length === 5 ? parsed.operators.slice(1) : parsed.operators});
-    await edit(next => {
+    await editFmSound(next => {
       for (const channel of targets('fm')) next.fm[channel] = structuredClone(fm);
     });
     selectSection('fm');
@@ -1091,6 +1287,23 @@ function drawSsgEnvelope() {
   }
   context.stroke();
 }
+function drawLevelHistory(canvas,context) {
+  context.fillStyle = '#14232b'; context.fillRect(0,0,canvas.width,canvas.height);
+  context.strokeStyle = '#36525a'; context.fillStyle = '#b7cbd0'; context.font = '11px sans-serif';
+  for (let row = 0; row <= 4; row++) {
+    const y = 14 + row * (canvas.height - 36) / 4;
+    context.beginPath(); context.moveTo(40,y); context.lineTo(canvas.width - 12,y); context.stroke();
+    context.fillText(String(-row * 22.5),2,y + 4);
+  }
+  context.strokeStyle = '#76e1cb'; context.lineWidth = 2; context.beginPath();
+  for (const [index,value] of envelope.entries()) {
+    const decibels = value > 0 ? Math.max(-90,20 * Math.log10(value)) : -90;
+    const x = 40 + index / 159 * (canvas.width - 52), y = 14 + -decibels / 90 * (canvas.height - 36);
+    if (!index) context.moveTo(x,y); else context.lineTo(x,y);
+  }
+  context.stroke();
+  context.fillText('dBFS · recent output RMS',40,canvas.height - 6);
+}
 function drawOutput() {
   monitorFrame = requestAnimationFrame(drawOutput);
   if (disposed || document.hidden) return;
@@ -1102,38 +1315,45 @@ function drawOutput() {
     const rms = Math.sqrt(monitorSamples.reduce((sum,value) => sum + value * value,0) / monitorSamples.length);
     envelope.push(rms);
     if (envelope.length > 160) envelope.shift();
-    context.fillStyle = '#14232b'; context.fillRect(0,0,canvas.width,canvas.height);
-    context.strokeStyle = '#36525a'; context.fillStyle = '#b7cbd0'; context.font = '11px sans-serif';
-    for (let row = 0; row <= 4; row++) {
-      const y = 14 + row * (canvas.height - 36) / 4;
-      context.beginPath(); context.moveTo(40,y); context.lineTo(canvas.width - 12,y); context.stroke();
-      context.fillText(String(-row * 22.5),2,y + 4);
-    }
-    context.strokeStyle = '#76e1cb'; context.lineWidth = 2; context.beginPath();
-    for (const [index,value] of envelope.entries()) {
-      const decibels = value > 0 ? Math.max(-90,20 * Math.log10(value)) : -90;
-      const x = 40 + index / 159 * (canvas.width - 52), y = 14 + -decibels / 90 * (canvas.height - 36);
-      if (!index) context.moveTo(x,y); else context.lineTo(x,y);
-    }
-    context.stroke();
-    context.fillText('dBFS · recent output RMS',40,canvas.height - 6);
+    if (canvas.hidden) envelopeView.invalidateOutput();
+    else drawLevelHistory(canvas,context);
+
   }
   if (performance.now() - lastLive > 120) {
     lastLive = performance.now();
+    if (byId('highlightChannels').checked) updateChannelActivity();
+    updateFmOverview();
     if (live()) {
       updateControls();
       if (songs?.isViewing() && section === 'adpcm') renderSample();
+    } else {
+      updateSsgOverview();
+      updateRhythmOverview();
     }
   }
 }
 
+mountFmCaptureFormat(byId('fmCaptureFormat'),'tetorica-fm2608-fm-save-format');
+mountPresetProtection(byId('protectFmPresets'),'tetorica-fm2608-protect-fm-presets');
+mountPresetProtection(byId('protectSsgPresets'),'tetorica-fm2608-protect-ssg-presets');
+mountPresetProtection(byId('adpcmStatusDetails'),'tetorica-fm2608-adpcm-status-details');
+byId('adpcmStatusDetails').addEventListener('change', () => { updateReadout(); if (section === 'adpcm') renderSample(); });
+mountPresetProtection(byId('highlightChannels'),'tetorica-fm2608-highlight-channels');
+byId('highlightChannels').addEventListener('change',() => { rhythmActivity.clear(); audio?.observeCodeRhythm(Boolean(host?.isRunning() && byId('highlightChannels').checked)); updateChannelActivity(); });
+mountOverviewSetting([overviewToggle,byId('showSsgOverview'),byId('showRhythmOverview'),byId('showAllChannels')],
+  'tetorica-fm2608-synth-show-all', enabled => {
+    rhythmOverview.hidden = !enabled;
+    syncOverviewVisibility();
+    updateSsgOverview();
+    updateRhythmOverview();
+  });
 buildControls();
 renderKeyboard();
 renderChannelTabs();
 updateControls();
 renderSample();
 drawSsgEnvelope();
-envelopeView.setVisible(true);
+syncMonitorMode();
 updateMaster(master);
 
 for (const [key,voice] of Object.entries(FM_PRESETS)) {
@@ -1150,7 +1370,7 @@ byId('instrumentName').value = settings.name;
 byId('fmPreset').addEventListener('change',event => {
   const selected = event.target.value;
   const voice = readFmPreset(FM_PRESETS[selected]);
-  edit(next => {
+  editFmSound(next => {
     for (const channel of targets('fm')) next.fm[channel] = structuredClone(voice);
   }).then(() => { byId('fmPreset').value = selected; }).catch(report);
   event.target.blur();
@@ -1173,6 +1393,11 @@ byId('ym2203Mode').addEventListener('change',event => {
   try { songs.player.setOutputMix({ym2203Mode:event.target.checked}); }
   catch (error) { report(error); }
 });
+for (const id of ['monitorMod','keyboardMod']) {
+  const wheel = byId(id);
+  wheel.addEventListener('input',() => updateModulation(Number(wheel.value)));
+  wheel.addEventListener('pointerup',() => wheel.blur());
+}
 for (const id of ['pitchBend','keyboardPitchBend']) {
   byId(id).addEventListener('input',event => updatePitch(Number(event.target.value)));
   for (const type of ['pointerup','pointercancel','keyup','blur']) byId(id).addEventListener(type,() => updatePitch(0));
@@ -1186,8 +1411,9 @@ byId('liveUpdate').addEventListener('change',event => {
   songs?.setLiveEnabled(event.target.checked);
   updateControls();
 });
-byId('channel3Mode').addEventListener('change',event => {
-  const mode = event.target.value;
+byId('channel3Mode').addEventListener('click',event => {
+  const mode = event.target.closest('button')?.dataset.mode;
+  if (!mode || mode === channel3Snapshot().mode) return;
   releaseKeyboard();
   if (mode !== 'normal') selection.fm = 2;
   run(async () => {
@@ -1204,8 +1430,16 @@ byId('songReferenceKey').addEventListener('change',event => {
 for (const button of document.querySelectorAll('[data-visual-mode]')) button.addEventListener('click',() => {
   visualMode = button.dataset.visualMode;
   for (const item of document.querySelectorAll('[data-visual-mode]')) item.setAttribute('aria-pressed',String(item === button));
-  byId('visualizerDescription').textContent = visualMode === 'envelope' ? 'Live output level after Master volume.' : 'Live ' + visualMode + ' after Master volume.';
+  syncMonitorMode();
 });
+function syncMonitorMode() {
+  const edit = section === 'fm' && visualMode === 'envelope';
+  byId('fmEnvelope').hidden = !edit;
+  byId('outputCanvas').hidden = edit;
+  byId('visualizerDescription').hidden = edit;
+  byId('visualizerDescription').textContent = visualMode === 'envelope' ? 'Live output level after Master volume.' : 'Live ' + visualMode + ' after Master volume.';
+  envelopeView.setVisible(edit);
+}
 document.addEventListener('pointerdown',event => {
   if (event.button === 0 && event.target.closest('button') && !event.target.closest('dialog,.monaco-editor')) {
     if (editableTarget(document.activeElement)) document.activeElement.blur();
@@ -1257,8 +1491,7 @@ byId('exportSoundButton').addEventListener('click',() => {
   const preset = getSettings();
   download(preset.name + '.opna.json',JSON.stringify(preset,null,2) + '\n','application/json');
 });
-byId('exportTfiButton').addEventListener('click',() => exportFm('tfi'));
-byId('exportVgiButton').addEventListener('click',() => exportFm('vgi'));
+byId('exportFmBankButton').addEventListener('click', () => run(exportFmBank));
 byId('saveWaveButton').addEventListener('click',exportWave);
 for (const button of document.querySelectorAll('[data-wave-shape]')) button.addEventListener('click',() => run(() => generateWave(button.dataset.waveShape)));
 byId('drawWave').addEventListener('change',event => byId('waveCanvas').classList.toggle('is-editable',event.target.checked));
@@ -1282,29 +1515,72 @@ byId('synthMenu').addEventListener('click',event => {
   if (event.target.closest('button')) byId('synthMenu').open = false;
 });
 
-host = setupFm2608CodeHost({ensureAudio,getAudio:() => audio,getSettings,applySettings,
-  stopKeyboard:releaseKeyboard,onActivity:updateReadout,setStatus:status,
+byId('saveAdpcmSample').addEventListener('click', () => run(async () => {
+  await host.ready;
+  await editQueue;
+  if (section !== 'adpcm') return;
+  const snapshot = songs?.snapshot();
+  const sound = snapshot ? captureFm2608SongPreset(snapshot,{section:'adpcm',referenceNote:Number(byId('songReferenceKey').value)}) : getSettings();
+  await host.files.saveAdpcmSample({...sound,name:'ADPCM-B '+sound.adpcm.start.toString(16).toUpperCase().padStart(4,'0')});
+}));
+byId('saveRhythmChannel').addEventListener('click', () => run(async () => {
+  await host.ready;
+  await editQueue;
+  const channel = selection.rhythm;
+  if (section !== 'rhythm' || channel === 'auto') return;
+  await host.files.saveRhythmChannel(channel,live() ? rhythmSnapshot(channel) : settings.rhythm.voices[channel]);
+}));
+byId('saveSsgChannel').addEventListener('click', () => run(async () => {
+  await host.ready;
+  const channel = selection.ssg;
+  if (section !== 'ssg' || channel === 'auto') return;
+  const reference = songs?.snapshot()?.ssg;
+  const state = reference ?? (live() && chip() ? readSsgRegisters(audio.getRegisterState()[0]) : settings.ssg);
+  const voice = displayedSsg();
+  const channels = state.channels.map((entry,i) => i === channel ? {...entry,...voice,level:voice.volume} : entry);
+  await host.files.saveSsgChannel(channel,{...state,channels});
+}));
+byId('saveFmChannel').addEventListener('click', () => run(async () => {
+  await host.ready;
+  if (section !== 'fm' || selection.fm === 'auto') return;
+  const channel = selection.fm;
+  await host.files.saveFmChannel(channel, byId('fmCaptureFormat').value, displayedFm(), lfoSnapshot(), channel3Snapshot());
+}));
+
+host = setupFm2608CodeHost({getFmChannel:() => selection.fm,ensureAudio,getAudio:() => audio,getSettings,applySettings,
+  stopKeyboard:releaseKeyboard,onActivity:() => {
+    audio?.observeCodeRegisters(Boolean(host?.isRunning()));
+    audio?.observeCodeRhythm(Boolean(host?.isRunning() && byId('highlightChannels').checked));
+    if (host?.getState().stopping) rhythmActivity.clear();
+    updateReadout();
+  },setStatus:status,
   onViewChange:mode => {
-    if(mode==='keyboard'&&host?.controls.isExpanded()&&section==='mixer')selectSection(lastSoundSection,{releaseNotes:false});
+    if(mode==='keyboard'&&host?.controls.isExpanded()&&!Object.hasOwn(sections,section))selectSection(lastSoundSection,{releaseNotes:false});
     expandedTabs?.showInput(mode);
   },
   onExpandedChange:value => expandedTabs?.setExpanded(value),
   onSelectSong:file => songs.selectFile(file),onWorkspaceReplace:() => songs?.reset(),
-  onBeforeRun:async () => { await songs?.stop(); }});
+  onBeforeRun:async () => { updateModulation(0); await songs?.stop(); }});
 expandedTabs = setupSynthExpandedTabs({codeControls:host.controls,
   selectChip:button => {selectSection(button.dataset.section,{releaseNotes:false});return true;},
   elements:{editor:byId('opnaSynthEditor'),chipTabs:[...byId('chipTabs').querySelectorAll('[data-section]')],volume:byId('masterVolume').closest('.master-control')},
   getChipView:button => button.dataset.section});
 songs = setupFm2608SongControls({project:host.project,files:host.files,ensureAudio,getAudio:() => audio,getSettings,
-  beforePlay:async () => { releaseKeyboard(); await host.stop(); },beforeTransport:releaseKeyboard,
+  beforePlay:async () => { updateModulation(0); releaseKeyboard(); await host.stop(); },beforeTransport:releaseKeyboard,
   getSelection:() => ({section,channel:currentChannel()}),setStatus:status,
   onCapture:async preset => {
     releaseKeyboard();
     await applySettings(preset);
     host.markSoundDirty();
   },
+  onPlaybackState:state => {
+    rhythmActivity.observe(state.playback,state.positionSeconds,state.songLiveState?.rhythm.voices);
+    if (!state.playing) updateChannelActivity();
+  },
   onStateChange:updateReadout,onOutputMixChange:updateOutputMixer,onViewChange:() => {
     releaseKeyboard();
+    if (songs && selection.fm !== 'auto') songs.player.setPausedFmModulation(selection.fm,0);
+    updateModulation(0);
     referenceSampleKey = '';
     renderChannelTabs();
     updateControls();
