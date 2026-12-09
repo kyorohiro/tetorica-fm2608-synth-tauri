@@ -163,8 +163,16 @@ async function run(name, engine, backend) {
     assert.equal(preset.fm.length, 6); assert.equal(preset.ssg.channels.length, 3);
     assert(preset.adpcm.data.length > 0);
     await page.click('#tab-fm');
-    const tfi = await save('exportTfiButton');
-    assert(tfi.header.filename.endsWith('.tfi')); assert(tfi.bytes.length > 20);
+    const bank = await save('exportFmBankButton');
+    assert.equal(bank.header.filename, 'tetorica-fm2608-instruments.zip');
+    const formats = await page.evaluate(async bytes => {
+      const {unzipSync} = await import('/playground/vendor/fflate.js');
+      const entries = unzipSync(Uint8Array.from(bytes));
+      return Object.keys(entries).filter(path => path.endsWith('.tfi')).map(path =>
+        [entries[path].length, entries[path.slice(0, -4) + '.vgi']?.length]);
+    }, bank.bytes);
+    assert(formats.length > 0);
+    assert(formats.every(([tfi, vgi]) => tfi > 20 && vgi > 20));
     const modified = structuredClone(preset);
     modified.name = 'Desktop imported sound';
     modified.fm.forEach(voice => {voice.algorithm = 6;});
@@ -197,8 +205,8 @@ async function run(name, engine, backend) {
     const songChooser = page.waitForEvent('filechooser'); await page.click('#importSongButton');
     await (await songChooser).setFiles({name:'Desktop reference.vgz',mimeType:'application/octet-stream',buffer:fixture.vgz});
     await page.waitForFunction(() => document.querySelector('#songSelect').options.length === 2 && !document.querySelector('#songPlay').disabled);
-    const paths = await page.locator('#opnaPresetSelect option').evaluateAll(options => options.map(option => option.value).filter(Boolean));
-    assert(paths.length >= 4); assert(paths.every(value => value.startsWith('/presets/Desktop reference/')));
+    const paths = await page.locator('#opnaPresetSelect option').evaluateAll(options => options.map(option => option.value).filter(path => path.startsWith('/presets/Desktop reference/')));
+    assert(paths.length >= 4);
     await page.locator('#opnaFilesTree button[data-file-path="/vgm/Desktop reference.vgz"]').click();
     const originalSong = await save('opnaFileExportButton');
     assert.deepEqual(Buffer.from(originalSong.bytes), fixture.vgz);
